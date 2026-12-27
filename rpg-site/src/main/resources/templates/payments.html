@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Оплата')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('payments')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Оплата и история</h1>
+        <p class="lead">Подписка открывает игру на весь срок без лимита ходов. Пакет даёт фиксированное число ходов. Оплата картой проходит на сайте через Альфа-Банк.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p>
+            Подписка:
+            <strong th:if="${subscriptionActive}">активна</strong>
+            <strong th:if="${!subscriptionActive}">не активна</strong>
+        </p>
+        <p th:if="${subscription != null && subscription.startsAt != null && subscription.expiresAt != null}">
+            Действует с
+            <strong th:text="${#temporals.format(subscription.startsAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">начало</strong>
+            по
+            <strong th:text="${#temporals.format(subscription.expiresAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">конец</strong>
+        </p>
+        <p th:if="${subscription != null && subscription.purchasedAt != null}">
+            Время покупки:
+            <strong th:text="${#temporals.format(subscription.purchasedAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">покупка</strong>
+            · время завершения:
+            <strong th:text="${#temporals.format(subscription.expiresAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">конец</strong>
+        </p>
+        <p th:if="${subscriptionActive}">Ходы по подписке: <strong>без ограничений</strong></p>
+        <p>Ходы из пакетов: <strong th:text="${turnsBalance}">0</strong></p>
+    </section>
+
+    <section class="card">
+        <h2>Срок подписки</h2>
+        <p class="muted">На весь оплаченный срок ходы не списываются. Подписка дешевле, чем покупать пакеты.</p>
+        <div class="grid">
+            <article class="panel plan" th:each="product : ${products}">
+                <h3 th:text="${product.title}">Товар</h3>
+                <p class="muted" th:text="${product.description}">Описание</p>
+                <div class="price" th:text="${product.priceRub} + ' ₽'">0</div>
+                <form th:action="@{/profile/payments}" method="post">
+                    <input type="hidden" name="productCode" th:value="${product.code}">
+                    <button type="submit">Оплатить картой</button>
+                </form>
+            </article>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Пакеты ходов</h2>
+        <p class="muted">Пакет даёт фиксированное число ходов. При покупке ходы прибавляются к уже имеющимся у пользователя.</p>
+        <div class="grid">
+            <article class="panel plan" th:each="product : ${turnPacks}">
+                <h3 th:text="${product.title}">Пакет</h3>
+                <p class="muted" th:text="${product.description}">Описание</p>
+                <div class="price" th:text="${product.priceRub} + ' ₽'">0</div>
+                <form th:action="@{/profile/payments}" method="post">
+                    <input type="hidden" name="productCode" th:value="${product.code}">
+                    <button type="submit">Оплатить картой</button>
+                </form>
+            </article>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>История платежей</h2>
+        <p class="muted" th:if="${#lists.isEmpty(orders)}">Платежей пока нет.</p>
+        <table th:if="${!#lists.isEmpty(orders)}">
+            <thead>
+            <tr>
+                <th>Дата</th>
+                <th>Товар</th>
+                <th>Сумма</th>
+                <th>Статус</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="order : ${orders}">
+                <td th:text="${#temporals.format(order.createdAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">дата</td>
+                <td th:text="${order.product.title}">товар</td>
+                <td th:text="${order.amountRub} + ' ₽'">0</td>
+                <td th:text="${order.status}">PENDING</td>
+                <td><a th:href="@{'/profile/payments/' + ${order.publicId}}">Открыть</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

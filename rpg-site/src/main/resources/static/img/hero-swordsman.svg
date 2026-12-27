@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 620">
+  <defs>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4d628f"/>
+      <stop offset="1" stop-color="#1a243c"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4d82a4"/>
+      <stop offset="1" stop-color="#1b3346"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3e6cc"/>
+      <stop offset="1" stop-color="#d7c19a"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#8ea3b8"/>
+    </linearGradient>
+    <radialGradient id="skin" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#ffe4d6"/>
+      <stop offset="1" stop-color="#efc0ad"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="210" cy="598" rx="92" ry="12" fill="#000" opacity="0.28"/>
+  <path d="M96 292 C134 246 292 246 328 294 L356 560 L64 560 Z" fill="url(#coat)"/>
+  <path d="M150 314 H270 L286 560 H134 Z" fill="url(#shirt)"/>
+  <path d="M168 360 H252 V414 H168 Z" fill="#8d6a32"/>
+  <path d="M126 336 C92 364 100 424 136 450" fill="none" stroke="url(#skin)" stroke-width="22" stroke-linecap="round"/>
+  <path d="M294 330 C346 338 360 286 348 246" fill="none" stroke="url(#skin)" stroke-width="22" stroke-linecap="round"/>
+  <ellipse cx="210" cy="198" rx="68" ry="76" fill="url(#skin)"/>
+  <path d="M136 198 C132 100 292 92 294 206 C276 128 246 116 210 114 C168 114 146 140 136 198 Z" fill="url(#hair)"/>
+  <path d="M146 128 L168 196 L138 206 Z" fill="url(#hair)"/>
+  <path d="M274 124 L256 198 L292 206 Z" fill="url(#hair)"/>
+  <path d="M168 118 C198 96 236 98 262 122" fill="none" stroke="#7f94bf" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="184" cy="204" rx="12" ry="16" fill="#243044"/>
+  <ellipse cx="238" cy="204" rx="12" ry="16" fill="#243044"/>
+  <circle cx="188" cy="199" r="4" fill="#fff"/>
+  <circle cx="242" cy="199" r="4" fill="#fff"/>
+  <path d="M176 188 H196" stroke="#2a3348" stroke-width="3" stroke-linecap="round"/>
+  <path d="M228 188 H248" stroke="#2a3348" stroke-width="3" stroke-linecap="round"/>
+  <path d="M200 236 Q210 244 222 236" fill="none" stroke="#b56d74" stroke-width="3.2" stroke-linecap="round"/>
+  <g transform="rotate(-32 348 246)">
+    <rect x="340" y="78" width="12" height="210" rx="4" fill="url(#blade)"/>
+    <rect x="322" y="280" width="48" height="12" rx="4" fill="#d4ae63"/>
+    <rect x="342" y="290" width="10" height="42" rx="4" fill="#6b4a28"/>
+  </g>
+</svg>

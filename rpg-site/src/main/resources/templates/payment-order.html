@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Заказ')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('payments')}"></div>
+<main class="wrap">
+    <section class="card">
+        <h1 th:text="${order.product.title}">Заказ</h1>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p>Номер: <span th:text="${order.publicId}"></span></p>
+        <p>Сумма: <span class="price" th:text="${order.amountRub} + ' ₽'"></span></p>
+        <p>Статус: <strong th:text="${order.status}"></strong></p>
+        <p th:if="${order.paidAt != null}">
+            Время покупки:
+            <strong th:text="${#temporals.format(order.paidAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">покупка</strong>
+        </p>
+        <p th:if="${order.subscriptionStartsAt != null && order.subscriptionExpiresAt != null}">
+            Подписка действует с
+            <strong th:text="${#temporals.format(order.subscriptionStartsAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">начало</strong>
+            по
+            <strong th:text="${#temporals.format(order.subscriptionExpiresAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">конец</strong>
+        </p>
+        <p th:if="${order.turnsAdded != null}">
+            Начислено ходов: <strong th:text="${order.turnsAdded}">0</strong>
+            · баланс пакетов после покупки: <strong th:text="${order.turnsBalanceAfter}">0</strong>
+        </p>
+        <p class="muted" th:if="${order.cardLast4 != null}" th:text="'Карта: **** ' + ${order.cardLast4}"></p>
+        <p class="muted" th:if="${order.status.name() == 'PENDING'}">
+            Оплата проходит картой на защищённой форме Альфа-Банка. Данные карты на этот сайт не передаются.
+        </p>
+        <form th:if="${order.status.name() == 'PENDING' && acquiringReady}" th:action="@{'/profile/payments/' + ${order.publicId} + '/card'}" method="post">
+            <button type="submit">Перейти к оплате картой в Альфа-Банке</button>
+        </form>
+        <p class="muted" th:if="${order.status.name() == 'PENDING' && !acquiringReady && !sandbox}">
+            Эквайринг Альфа-Банка ещё не настроен. Нужны логин и пароль или токен из кабинета интернет-эквайринга.
+        </p>
+        <form th:if="${sandbox} and ${order.status.name() == 'PENDING'}" th:action="@{'/profile/payments/' + ${order.publicId} + '/sandbox'}" method="post">
+            <p class="muted small">Локальный стенд: эквайринг Альфа-Банка ещё не подключён, поэтому можно проверить выдачу товара тестовой оплатой.</p>
+            <button class="secondary" type="submit">Провести тестовую оплату картой</button>
+        </form>
+        <p><a th:href="@{/profile/payments}">Назад к истории</a></p>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

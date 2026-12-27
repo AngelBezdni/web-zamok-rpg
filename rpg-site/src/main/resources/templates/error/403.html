@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Нет доступа')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
+<main class="wrap">
+    <section class="card">
+        <h1>Нет доступа</h1>
+        <p>Эта страница доступна только администратору.</p>
+        <p><a th:href="@{/profile}">Вернуться в профиль</a></p>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

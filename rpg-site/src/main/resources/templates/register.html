@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Регистрация')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('register')}"></div>
+<main class="wrap">
+    <section class="card" style="max-width: 520px; margin: 0 auto;">
+        <h1>Регистрация</h1>
+        <p class="muted">Сначала на почту придёт код. Аккаунт появится в базе только после верного кода.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <form th:action="@{/register}" method="post">
+            <label for="username">Логин</label>
+            <input id="username" name="username" th:value="${username}" required minlength="3" maxlength="32">
+            <label for="telegramUsername">Логин Telegram</label>
+            <input id="telegramUsername" name="telegramUsername" th:value="${telegramUsername}" required placeholder="@goodsweetie">
+            <label for="email">Почта</label>
+            <input id="email" name="email" type="email" th:value="${email}" required>
+            <label for="password">Пароль</label>
+            <input id="password" name="password" type="password" required minlength="8">
+            <label for="passwordRepeat">Повтор пароля</label>
+            <input id="passwordRepeat" name="passwordRepeat" type="password" required minlength="8">
+            <p class="muted small">Не короче 8 символов, нужны строчная буква, заглавная буква и цифра.</p>
+            <button type="submit">Получить код на почту</button>
+        </form>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

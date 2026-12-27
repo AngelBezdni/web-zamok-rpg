@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Вход')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('login')}"></div>
+<main class="wrap">
+    <section class="card" style="max-width: 520px; margin: 0 auto;">
+        <h1>Вход</h1>
+        <div class="alert error" th:if="${param.error}">Неверный логин или пароль.</div>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <form th:action="@{/login}" method="post">
+            <label for="username">Логин, почта или Telegram @username</label>
+            <input id="username" name="username" required>
+            <label for="password">Пароль</label>
+            <input id="password" name="password" type="password" required>
+            <button type="submit">Войти</button>
+        </form>
+        <p class="muted"><a th:href="@{/forgot-password}">Забыли пароль?</a></p>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

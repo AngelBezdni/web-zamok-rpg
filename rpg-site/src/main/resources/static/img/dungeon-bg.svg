@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="cave" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1424"/>
+      <stop offset="1" stop-color="#07060b"/>
+    </linearGradient>
+    <radialGradient id="torch" cx="50%" cy="40%" r="50%">
+      <stop offset="0" stop-color="#ffb15a" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffb15a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="crystal" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7ce7ff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#7ce7ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#cave)"/>
+  <path d="M0 0 H1600 V220 C1400 180 1280 260 1100 210 C900 150 760 250 560 200 C340 144 180 230 0 180 Z" fill="#120e18"/>
+  <path d="M0 900 V620 C180 580 300 660 500 620 C760 568 900 670 1140 620 C1320 584 1460 640 1600 610 V900 Z" fill="#0b0910"/>
+  <g fill="#2a2233">
+    <rect x="180" y="210" width="70" height="430"/>
+    <rect x="1350" y="200" width="70" height="450"/>
+    <path d="M180 210 Q800 40 1420 200 L1420 250 Q800 110 180 260 Z"/>
+  </g>
+  <g fill="#3a3144">
+    <rect x="250" y="640" width="180" height="28"/>
+    <rect x="280" y="668" width="180" height="28"/>
+    <rect x="250" y="696" width="180" height="28"/>
+    <rect x="280" y="724" width="180" height="28"/>
+  </g>
+  <circle cx="250" cy="300" r="120" fill="url(#torch)"/>
+  <circle cx="1350" cy="310" r="120" fill="url(#torch)"/>
+  <rect x="236" y="286" width="10" height="46" fill="#c9843a"/>
+  <rect x="1354" y="296" width="10" height="46" fill="#c9843a"/>
+  <polygon points="241,250 228,292 254,292" fill="#ffcf7a"/>
+  <polygon points="1359,260 1346,302 1372,302" fill="#ffcf7a"/>
+  <g>
+    <polygon points="760,520 790,430 820,520" fill="#7ce7ff"/>
+    <polygon points="800,540 840,400 880,540" fill="#4fd0f0"/>
+    <polygon points="730,545 755,470 780,545" fill="#9af0ff"/>
+    <circle cx="810" cy="500" r="110" fill="url(#crystal)"/>
+  </g>
+  <ellipse cx="800" cy="790" rx="260" ry="28" fill="#14303a" opacity="0.7"/>
+</svg>

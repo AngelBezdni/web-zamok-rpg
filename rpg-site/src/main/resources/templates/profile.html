@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Профиль')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('profile')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Профиль</h1>
+        <p class="lead">Данные аккаунта и смена пароля.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    </section>
+
+    <section class="card">
+        <h2>Информация</h2>
+        <p>Логин: <strong th:text="${account.username}">login</strong></p>
+        <p>Почта:
+            <span th:if="${account.email == null}" class="muted">не указана</span>
+            <span th:if="${account.email != null}" th:text="${account.email}"></span>
+        </p>
+        <p>Telegram:
+            <span th:if="${telegramDisplay == null}" class="muted">не указан</span>
+            <strong th:if="${telegramDisplay != null}" th:text="${telegramDisplay}"></strong>
+        </p>
+        <p>
+            Подписка:
+            <strong th:if="${subscriptionActive}">активна</strong>
+            <strong th:if="${!subscriptionActive}">не активна</strong>
+        </p>
+        <p th:if="${subscription != null && subscription.startsAt != null && subscription.expiresAt != null}">
+            Действует с
+            <strong th:text="${#temporals.format(subscription.startsAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">начало</strong>
+            по
+            <strong th:text="${#temporals.format(subscription.expiresAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">конец</strong>
+        </p>
+        <p th:if="${subscription != null && subscription.purchasedAt != null}">
+            Время покупки:
+            <strong th:text="${#temporals.format(subscription.purchasedAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">покупка</strong>
+            · время завершения:
+            <strong th:text="${#temporals.format(subscription.expiresAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">конец</strong>
+        </p>
+        <p th:if="${subscriptionActive}">Ходы по подписке: <strong>без ограничений</strong></p>
+        <p>Ходы из пакетов: <strong th:text="${turnsBalance}">0</strong></p>
+    </section>
+
+    <section class="card">
+        <h2>Смена пароля</h2>
+        <p class="muted">Новый пароль: не короче 8 символов, со строчной буквой, заглавной буквой и цифрой.</p>
+        <form th:action="@{/profile/password}" method="post">
+            <label for="currentPassword">Текущий пароль</label>
+            <input id="currentPassword" name="currentPassword" type="password" required>
+            <label for="newPassword">Новый пароль</label>
+            <input id="newPassword" name="newPassword" type="password" required minlength="8">
+            <label for="newPasswordRepeat">Повтор нового пароля</label>
+            <input id="newPasswordRepeat" name="newPasswordRepeat" type="password" required minlength="8">
+            <button type="submit">Сменить пароль</button>
+        </form>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

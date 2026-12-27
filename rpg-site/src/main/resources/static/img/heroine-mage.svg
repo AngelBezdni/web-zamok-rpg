@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 620">
+  <defs>
+    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f1ff"/>
+      <stop offset="0.55" stop-color="#c9b6f2"/>
+      <stop offset="1" stop-color="#8d78c9"/>
+    </linearGradient>
+    <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a5cff"/>
+      <stop offset="1" stop-color="#2a1b63"/>
+    </linearGradient>
+    <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8ee"/>
+      <stop offset="1" stop-color="#e7d7c0"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="35%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#8aecff"/>
+      <stop offset="1" stop-color="#2d6f9c"/>
+    </radialGradient>
+    <radialGradient id="skin" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#ffe6da"/>
+      <stop offset="1" stop-color="#f0c3b2"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="210" cy="598" rx="92" ry="12" fill="#000" opacity="0.28"/>
+  <path d="M118 250 C70 300 78 430 118 530 L168 530 C150 430 148 330 150 270 Z" fill="url(#hair)"/>
+  <path d="M300 248 C352 300 344 438 300 530 L252 530 C270 430 274 328 270 268 Z" fill="url(#hair)"/>
+  <path d="M92 292 C130 246 292 246 330 294 L360 560 L62 560 Z" fill="url(#cloak)"/>
+  <path d="M146 310 H274 L292 560 H128 Z" fill="url(#dress)"/>
+  <path d="M168 310 H252 V392 C230 406 190 406 168 392 Z" fill="#d8bf8d"/>
+  <path d="M176 392 H244 V430 H176 Z" fill="#b0894d"/>
+  <path d="M128 330 C96 360 102 420 138 448" fill="none" stroke="url(#skin)" stroke-width="22" stroke-linecap="round"/>
+  <path d="M292 328 C338 350 346 404 318 448" fill="none" stroke="url(#skin)" stroke-width="22" stroke-linecap="round"/>
+  <ellipse cx="210" cy="198" rx="70" ry="78" fill="url(#skin)"/>
+  <path d="M132 198 C128 96 292 88 294 206 C276 132 248 118 210 116 C168 116 142 140 132 198 Z" fill="url(#hair)"/>
+  <path d="M150 150 C176 128 246 126 276 158" fill="none" stroke="#efe6ff" stroke-width="10" stroke-linecap="round"/>
+  <path d="M138 176 C150 250 128 300 146 338" fill="none" stroke="url(#hair)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M282 176 C274 250 298 304 276 340" fill="none" stroke="url(#hair)" stroke-width="18" stroke-linecap="round"/>
+  <ellipse cx="184" cy="204" rx="13" ry="17" fill="#3b2a58"/>
+  <ellipse cx="238" cy="204" rx="13" ry="17" fill="#3b2a58"/>
+  <circle cx="188" cy="199" r="4.5" fill="#fff"/>
+  <circle cx="242" cy="199" r="4.5" fill="#fff"/>
+  <path d="M176 186 Q184 180 194 186" fill="none" stroke="#6a547f" stroke-width="2"/>
+  <path d="M230 186 Q238 180 248 186" fill="none" stroke="#6a547f" stroke-width="2"/>
+  <path d="M198 236 Q210 248 224 236" fill="none" stroke="#c56f7c" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="168" cy="222" rx="12" ry="7" fill="#f0a8a6" opacity="0.55"/>
+  <ellipse cx="252" cy="222" rx="12" ry="7" fill="#f0a8a6" opacity="0.55"/>
+  <path d="M318 250 L328 470" stroke="#c9a15b" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="323" cy="232" r="26" fill="url(#orb)"/>
+  <circle cx="316" cy="224" r="7" fill="#fff" opacity="0.7"/>
+</svg>

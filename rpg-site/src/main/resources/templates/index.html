@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Главная')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('home')}"></div>
+<main class="wrap stack">
+    <section class="hero hero-banner">
+        <div class="hero-copy">
+            <p class="eyebrow">Аниме RPG · замки и подземелья</p>
+            <h1>Партия уже ждёт у ворот замка</h1>
+            <p class="lead">
+                Текстовая кампания в духе D&amp;D. Создайте аккаунт, выберите срок подписки
+                или пакет ходов и оплатите картой. Подписка открывает игру на весь срок без лимита ходов. Пакет даёт фиксированное число ходов.
+            </p>
+            <p class="hero-actions">
+                <a class="button" th:href="@{/register}">Создать аккаунт</a>
+                <a class="button secondary" th:href="${botUrl}">Открыть бота</a>
+            </p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <img class="hero-char left" th:src="@{/img/heroine-mage.png}" alt="Аниме-героиня, маг">
+            <img class="hero-char right" th:src="@{/img/hero-swordsman.png}" alt="Аниме-герой, мечник">
+        </div>
+    </section>
+    <section class="card gallery">
+        <h2>Замки и подземелья</h2>
+        <p class="muted">Кампания проходит через лунные замки, факельные залы и кристальные пещеры.</p>
+        <div class="gallery-grid">
+            <figure>
+                <img th:src="@{/img/castle-bg.png}" alt="Лунный замок">
+                <figcaption>Замок над туманом</figcaption>
+            </figure>
+            <figure>
+                <img th:src="@{/img/dungeon-bg.png}" alt="Подземелье">
+                <figcaption>Подземный зал</figcaption>
+            </figure>
+        </div>
+    </section>
+    <section class="card">
+        <h2>Подписка</h2>
+        <p class="muted">Подписка — это полный срок игры без ограничения ходов. Она дешевле, чем набирать те же ходы пакетами.</p>
+        <div class="grid">
+            <article class="panel plan" th:each="product : ${products}">
+                <h3 th:text="${product.title}">Тариф</h3>
+                <p class="muted" th:text="${product.description}">Описание</p>
+                <div class="price" th:text="${product.priceRub} + ' ₽'">0 ₽</div>
+            </article>
+        </div>
+    </section>
+    <section class="card">
+        <h2>Пакеты ходов</h2>
+        <p class="muted">Пакет даёт фиксированное число ходов и покупается отдельно, без подписки.</p>
+        <div class="grid">
+            <article class="panel plan" th:each="product : ${turnPacks}">
+                <h3 th:text="${product.title}">Пакет</h3>
+                <p class="muted" th:text="${product.description}">Описание</p>
+                <div class="price" th:text="${product.priceRub} + ' ₽'">0 ₽</div>
+            </article>
+        </div>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+target/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+mail-outbox.log
+application-local.yml
+.env
+.mvn/wrapper/maven-wrapper.jar

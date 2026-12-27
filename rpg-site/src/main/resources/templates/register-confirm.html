@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Подтверждение почты')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('register')}"></div>
+<main class="wrap">
+    <section class="card" style="max-width: 520px; margin: 0 auto;">
+        <h1>Подтверждение почты</h1>
+        <p class="muted">Код отправлен на <strong th:text="${email}">email</strong>. Telegram: <span th:text="${telegramUsername}">@user</span>.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <form th:action="@{/register/confirm}" method="post">
+            <label for="code">Код из письма</label>
+            <input id="code" name="code" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+            <button type="submit">Подтвердить и создать аккаунт</button>
+        </form>
+        <form th:action="@{/register/resend}" method="post">
+            <button class="secondary" type="submit">Отправить код ещё раз</button>
+        </form>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

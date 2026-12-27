@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${title})}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('legal')}"></div>
+<main class="wrap">
+    <section class="card legal">
+        <h1 th:text="${title}">Документ</h1>
+
+        <div th:if="${page}=='company'">
+            <p>Сведения об исполнителе услуг сайта и интернет-эквайринга.</p>
+            <dl class="props">
+                <div><dt>Название</dt><dd th:text="${company.display(company.name)}"></dd></div>
+                <div><dt>Полное наименование</dt><dd th:text="${company.display(company.legalName)}"></dd></div>
+                <div><dt>ИНН</dt><dd th:text="${company.display(company.inn)}"></dd></div>
+                <div><dt>ОГРН / ОГРНИП</dt><dd th:text="${company.display(company.ogrn)}"></dd></div>
+                <div><dt>КПП</dt><dd th:text="${company.display(company.kpp)}"></dd></div>
+                <div><dt>Юридический адрес</dt><dd th:text="${company.display(company.address)}"></dd></div>
+            </dl>
+        </div>
+
+        <div th:if="${page}=='requisites'">
+            <p>Банковские реквизиты для расчётов.</p>
+            <dl class="props">
+                <div><dt>Получатель</dt><dd th:text="${company.display(company.legalName)}"></dd></div>
+                <div><dt>ИНН</dt><dd th:text="${company.display(company.inn)}"></dd></div>
+                <div><dt>КПП</dt><dd th:text="${company.display(company.kpp)}"></dd></div>
+                <div><dt>Банк</dt><dd th:text="${company.display(company.bankName)}"></dd></div>
+                <div><dt>БИК</dt><dd th:text="${company.display(company.bankBik)}"></dd></div>
+                <div><dt>Расчётный счёт</dt><dd th:text="${company.display(company.bankAccount)}"></dd></div>
+                <div><dt>Корреспондентский счёт</dt><dd th:text="${company.display(company.bankCorrAccount)}"></dd></div>
+            </dl>
+        </div>
+
+        <div th:if="${page}=='contacts'">
+            <p>По этим каналам можно связаться с исполнителем.</p>
+            <dl class="props">
+                <div><dt>Телефон</dt><dd th:text="${company.display(company.phone)}"></dd></div>
+                <div><dt>Почта</dt><dd th:text="${company.display(company.email)}"></dd></div>
+                <div><dt>Часы поддержки</dt><dd th:text="${company.display(company.supportHours)}"></dd></div>
+                <div><dt>Адрес</dt><dd th:text="${company.display(company.address)}"></dd></div>
+            </dl>
+        </div>
+
+        <div th:if="${page}=='complaints'">
+            <p>Жалобу или претензию по оплате, доступу или персональным данным направьте на указанный адрес. В обращении укажите логин, Telegram, дату платежа и суть претензии.</p>
+            <dl class="props">
+                <div><dt>Почта для жалоб</dt><dd th:text="${company.display(company.complaintsEmail)}"></dd></div>
+                <div><dt>Почта поддержки</dt><dd th:text="${company.display(company.email)}"></dd></div>
+                <div><dt>Телефон</dt><dd th:text="${company.display(company.phone)}"></dd></div>
+            </dl>
+        </div>
+
+        <div th:if="${page}=='privacy'">
+            <p>Оператор обрабатывает логин, почту, Telegram-логин, сведения об оплате и технические данные сессии, чтобы регистрировать аккаунт, принимать оплату и открывать доступ к игре.</p>
+            <p>Оператор: <span th:text="${company.display(company.legalName)}"></span>, ИНН <span th:text="${company.display(company.inn)}"></span>, адрес <span th:text="${company.display(company.address)}"></span>.</p>
+            <p>Данные карты вводятся на платёжной странице Альфа-Банка и на этот сайт не передаются. По вопросам персональных данных пишите на <span th:text="${company.display(company.email)}"></span>.</p>
+        </div>
+
+        <div th:if="${page}=='terms'">
+            <p>Регистрируясь на сайте, пользователь указывает достоверные данные, подтверждает почту и Telegram-логин и хранит пароль в тайне.</p>
+            <p>Подписка даёт доступ к игре на оплаченный срок без лимита ходов. Пакет даёт фиксированное число ходов и покупается отдельно.</p>
+            <p>Исполнитель: <span th:text="${company.display(company.legalName)}"></span>. Актуальные цены показывает администратор на странице оплаты.</p>
+        </div>
+
+        <div th:if="${page}=='offer'">
+            <p>Настоящий документ является предложением заключить договор на доступ к текстовой RPG-кампании. Оплата картой на сайте означает согласие с условиями оферты.</p>
+            <p>Исполнитель: <span th:text="${company.display(company.legalName)}"></span>, ИНН <span th:text="${company.display(company.inn)}"></span>, ОГРН <span th:text="${company.display(company.ogrn)}"></span>.</p>
+            <p>Оплата проходит через интернет-эквайринг Альфа-Банка. После успешной оплаты товар зачисляется на аккаунт: подписка на выбранный срок либо пакет ходов.</p>
+        </div>
+
+        <div th:if="${page}=='refund'">
+            <p>Если доступ не был предоставлен из-за ошибки оплаты, напишите на <span th:text="${company.display(company.complaintsEmail)}"></span> или <span th:text="${company.display(company.email)}"></span>. Укажите логин, дату и сумму платежа.</p>
+            <p>Возврат рассматривается после проверки статуса платежа в Альфа-Банке. Неиспользованный срок подписки и неизрасходованные ходы пакета рассматриваются по обращению пользователя.</p>
+        </div>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
