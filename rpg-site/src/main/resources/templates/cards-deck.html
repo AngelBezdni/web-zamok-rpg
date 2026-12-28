@@ -1,28 +1,32 @@
 <!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Колода')}"></head>
-<body>
+<body class="world">
 <div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
-<main class="wrap stack deck-page">
-    <section class="hero">
-        <h1>Колода</h1>
-        <p class="lead">На столе 5 мест. В колоду можно класть карты разных рас. Первая карта станет главным героем. Совпадения рас и смешанный строй дают боевые бонусы.</p>
-        <ul class="combo-lines" th:if="${comboLines != null and !comboLines.isEmpty()}">
-            <li th:each="line : ${comboLines}" th:text="${line}">Бонус</li>
-        </ul>
+<main class="wrap world-main">
+    <header class="world-bar">
+        <div class="world-actions">
+            <h1>Колода</h1>
+            <p class="lead">На стол кладут 5 героев. С собой можно взять до 10 заклинаний.</p>
+        </div>
+        <div th:replace="~{fragments/world-nav :: nav('deck')}"></div>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    </header>
+    <section class="world-fill plain">
         <div th:replace="~{fragments/deck-builder :: builder(@{/cards/deck}, 'Сохранить колоду')}"></div>
-        <p><a th:href="@{/cards/battle}">К выбору колоды перед боем</a> · <a th:href="@{/cards}">К коллекции</a></p>
+        <div></div>
     </section>
 </main>
-<div th:replace="~{fragments/layout :: footer}"></div>
 <script th:inline="javascript">
     window.deckBuilder = {
         cards: [[${collection}]],
-        deckIds: [[${deck.![playerCardId]}]]
+        deckIds: [[${deck.![playerCardId]}]],
+        spells: [[${spells}]],
+        spellDeckIds: [[${spellDeck.![playerSpellId]}]]
     };
 </script>
+<script th:src="@{/js/world.js}"></script>
 <script th:src="@{/js/deck-builder.js}"></script>
 </body>
 </html>

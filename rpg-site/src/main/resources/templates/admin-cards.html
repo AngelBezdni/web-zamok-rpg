@@ -3,36 +3,189 @@
 <head th:replace="~{fragments/layout :: head('Карты')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
-<main class="wrap stack">
+<main class="wrap stack admin-cards">
     <section class="hero">
         <h1>Карты «Этого жестокого мира»</h1>
-        <p class="lead">Добавляйте персонажей в базу. Карты с включённым пулом выпадают случайно после победы.</p>
+        <p class="lead">Полная таблица героев и заклинаний для баланса. Жёлтые поля можно менять здесь. Красным показаны механики, которые задаются в коде: удар, лечение, ослабление, тлен, стан.</p>
+        <p class="admin-legend">
+            <span class="edit-mark">Жёлтое — правится в админке</span>
+            <span class="lock-mark">Красное — только в коде</span>
+        </p>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
         <p class="hero-actions">
-            <a class="button" th:href="@{/admin/cards/new}">Новая карта</a>
+            <a class="button" th:href="@{/admin/cards/new}">Новая карта героя</a>
+            <a class="button secondary" href="#heroes">Герои</a>
+            <a class="button secondary" href="#spells">Заклинания</a>
+            <a class="button secondary" th:href="@{/admin/player-cards}">Карты игроков</a>
+            <a class="button secondary" th:href="@{/admin/card-orders}">Заявки на карты</a>
         </p>
         <form th:action="@{/admin/cards/sync-images}" method="post">
             <button class="secondary" type="submit">Подхватить изображения из папки</button>
         </form>
-        <p class="muted">Файлы кладите в <code>C:\MVP\rpg-site\card-images</code> по списку из <code>C:\MVP\md\karty-izobrazheniya.md</code>.</p>
+        <p class="muted">Файлы героев: <code>раса-код.png</code>. Файлы заклинаний: <code>spell-код.png</code> в <code>C:\MVP\rpg-site\card-images</code>.</p>
     </section>
-    <section class="card">
-        <table>
-            <thead>
-            <tr><th>Герой</th><th>Раса</th><th>Редкость</th><th>Пул</th><th>Файл</th><th></th></tr>
-            </thead>
-            <tbody>
-            <tr th:each="card : ${cards}">
-                <td th:text="${card.name}">Герой</td>
-                <td th:text="${card.raceCode}">RACE</td>
-                <td th:text="${card.rarity}">RARE</td>
-                <td th:text="${card.dropEnabled} ? 'да' : 'нет'">да</td>
-                <td th:text="${card.imageFile == null} ? 'нет' : ${card.imageFile}">нет</td>
-                <td><a th:href="@{'/admin/cards/' + ${card.id}}">Править</a></td>
-            </tr>
-            </tbody>
-        </table>
+
+    <section class="card" id="heroes">
+        <h2>Карты героев</h2>
+        <p class="muted">Галочка «Выпадение» включает карту в случайный дроп и в стартовый набор из 20 закрытых карт.</p>
+        <div class="table-wrap">
+            <table class="admin-balance">
+                <thead>
+                <tr>
+                    <th>Карта</th>
+                    <th>Характеристики</th>
+                    <th>Навыки</th>
+                    <th>Выпадение</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="card : ${cards}" th:id="'card-' + ${card.id}">
+                    <td colspan="5">
+                        <form class="admin-row" th:action="@{'/admin/cards/' + ${card.id} + '/row'}" method="post" enctype="multipart/form-data">
+                            <div class="admin-card-head">
+                                <div class="admin-art">
+                                    <img th:if="${card.imageUrl != null}" th:src="${card.imageUrl}" th:alt="${card.name}">
+                                    <span th:if="${card.imageUrl == null}" class="lock-mark">нет файла</span>
+                                    <label class="edit-mark">Изображение
+                                        <input type="file" name="image" accept=".png,.jpg,.jpeg,.webp">
+                                    </label>
+                                </div>
+                                <div class="admin-edit-grid">
+                                    <p class="lock-mark" th:text="'Код: ' + ${card.code}">код</p>
+                                    <label class="edit-mark">Имя
+                                        <input name="name" required th:value="${card.name}">
+                                    </label>
+                                    <label class="edit-mark">Раса
+                                        <select name="raceCode">
+                                            <option th:each="race : ${races}" th:value="${race.code}" th:selected="${race.code == card.raceCode}" th:text="${race.name}">Раса</option>
+                                        </select>
+                                    </label>
+                                    <label class="edit-mark">Класс
+                                        <select name="classCode">
+                                            <option th:each="item : ${classes}" th:value="${item.code}" th:selected="${item.code == card.classCode}" th:text="${item.label}">Класс</option>
+                                        </select>
+                                    </label>
+                                    <label class="edit-mark">Редкость
+                                        <select name="rarity" th:insert="~{fragments/rarity-options :: options(${card.rarity})}"></select>
+                                    </label>
+                                    <label class="edit-mark">Сила
+                                        <input type="number" min="1" name="strength" th:value="${card.strength}">
+                                    </label>
+                                    <label class="edit-mark">Интеллект
+                                        <input type="number" min="1" name="intellect" th:value="${card.intellect}">
+                                    </label>
+                                    <label class="edit-mark">Урон
+                                        <input type="number" min="1" name="damage" th:value="${card.damage}">
+                                    </label>
+                                    <label class="edit-mark">Стойкость
+                                        <input type="number" min="1" name="durability" th:value="${card.durability}">
+                                    </label>
+                                    <p class="lock-mark" th:text="'Бонусы класса: ' + ${card.classBonus}">бонусы</p>
+                                    <p class="lock-mark" th:text="'Меткость ' + ${card.accuracy} + '% · промах ' + ${card.missChance} + '%'">меткость</p>
+                                    <p class="lock-mark">Расовые множители 0.80 / 1.00 / 1.25, крит 15%, мана хода, скорость и выносливость — в коде.</p>
+                                    <label class="edit-mark admin-wide">Описание
+                                        <textarea name="description" required th:text="${card.description}"></textarea>
+                                    </label>
+                                    <label class="edit-mark admin-wide">Промпт
+                                        <textarea name="imagePrompt" th:text="${card.imagePrompt}"></textarea>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="admin-skills">
+                                <article th:each="skill, skillStat : ${card.skills}">
+                                    <h3 th:text="'Навык ' + ${skill.slot}">Навык</h3>
+                                    <input type="hidden" th:name="'skills[' + ${skillStat.index} + '].slot'" th:value="${skill.slot}">
+                                    <p class="lock-mark" th:text="${skill.effectLabel} + ' · ' + ${skill.effectNote}">механика</p>
+                                    <label class="edit-mark">Имя
+                                        <input th:name="'skills[' + ${skillStat.index} + '].name'" required th:value="${skill.name}">
+                                    </label>
+                                    <label class="edit-mark">Сила
+                                        <input type="number" min="1" th:name="'skills[' + ${skillStat.index} + '].power'" th:value="${skill.power}">
+                                    </label>
+                                    <label class="edit-mark">Ходы
+                                        <input type="number" min="0" th:name="'skills[' + ${skillStat.index} + '].durationTurns'" th:value="${skill.durationTurns}">
+                                    </label>
+                                    <label class="edit-mark">Мана
+                                        <input type="number" min="1" th:name="'skills[' + ${skillStat.index} + '].manaCost'" th:value="${skill.manaCost}">
+                                    </label>
+                                    <label class="edit-mark admin-wide">Описание
+                                        <input th:name="'skills[' + ${skillStat.index} + '].description'" required th:value="${skill.description}">
+                                    </label>
+                                </article>
+                            </div>
+                            <div class="admin-row-actions">
+                                <label class="edit-mark"><input type="checkbox" name="dropEnabled" value="true" th:checked="${card.dropEnabled}"> Выпадение</label>
+                                <label class="edit-mark"><input type="checkbox" name="active" value="true" th:checked="${card.active}"> Активна</label>
+                                <button type="submit">Сохранить карту</button>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" id="spells">
+        <h2>Карты заклинаний</h2>
+        <p class="muted">Без галочки выпадения заклинание не выдаётся игрокам и не попадает в новые наборы.</p>
+        <div class="table-wrap">
+            <table class="admin-balance">
+                <thead>
+                <tr>
+                    <th>Заклинание</th>
+                    <th>Параметры</th>
+                    <th>Выпадение</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="spell : ${spells}" th:id="'spell-' + ${spell.id}">
+                    <td colspan="3">
+                        <form class="admin-row" th:action="@{'/admin/spells/' + ${spell.id}}" method="post" enctype="multipart/form-data">
+                            <div class="admin-card-head">
+                                <div class="admin-art">
+                                    <img th:if="${spell.imageUrl != null}" th:src="${spell.imageUrl}" th:alt="${spell.name}">
+                                    <span th:if="${spell.imageUrl == null}" class="lock-mark">нет файла</span>
+                                    <label class="edit-mark">Изображение
+                                        <input type="file" name="image" accept=".png,.jpg,.jpeg,.webp">
+                                    </label>
+                                </div>
+                                <div class="admin-edit-grid">
+                                    <p class="lock-mark" th:text="'Код: ' + ${spell.code}">код</p>
+                                    <p class="lock-mark" th:text="${spell.effectLabel} + ' · ' + ${spell.effectNote}">механика</p>
+                                    <label class="edit-mark">Имя
+                                        <input name="name" required th:value="${spell.name}">
+                                    </label>
+                                    <label class="edit-mark">Редкость
+                                        <select name="rarity" th:insert="~{fragments/rarity-options :: options(${spell.rarity})}"></select>
+                                    </label>
+                                    <label class="edit-mark">Сила
+                                        <input type="number" min="1" name="power" th:value="${spell.power}">
+                                    </label>
+                                    <label class="edit-mark">Ходы
+                                        <input type="number" min="0" name="durationTurns" th:value="${spell.durationTurns}">
+                                    </label>
+                                    <label class="edit-mark">Мана
+                                        <input type="number" min="1" name="manaCost" th:value="${spell.manaCost}">
+                                    </label>
+                                    <label class="edit-mark admin-wide">Описание
+                                        <input name="description" required th:value="${spell.description}">
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="admin-row-actions">
+                                <label class="edit-mark"><input type="checkbox" name="dropEnabled" value="true" th:checked="${spell.dropEnabled}"> Выпадение</label>
+                                <label class="edit-mark"><input type="checkbox" name="active" value="true" th:checked="${spell.active}"> Активна</label>
+                                <button type="submit">Сохранить заклинание</button>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
     </section>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>

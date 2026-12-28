@@ -2,24 +2,51 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <body>
 <form class="deck-builder" th:fragment="builder (action, submitLabel)" th:action="${action}" method="post">
-    <div class="deck-table">
-        <h2>Боевой стол</h2>
-        <p class="muted">Перенесите 5 карт на стол. Расы можно смешивать. Первое место — главный герой. На 1★ у карты открыт 1 навык. Наведите или нажмите карту, чтобы увидеть навыки. Карту со стола можно вернуть кнопкой в панели навыков или перетащить обратно в коллекцию.</p>
-        <div class="deck-slots" id="deckSlots"></div>
-        <div class="deck-inspect" id="deckInspect">
-            <h3>Навыки карты</h3>
-            <p class="muted">Наведите курсор или нажмите карту, чтобы сравнить умения перед выбором в колоду.</p>
+    <div class="world-tabs deck-tabs">
+        <button type="button" class="active" data-deck-tab="heroes">Герои</button>
+        <button type="button" data-deck-tab="spells">Заклинания</button>
+    </div>
+    <div class="deck-board" id="heroPane">
+        <p class="muted">Перетащите карту из колоды на стол или нажмите карту, затем свободное место. Со стола карту можно вернуть в колоду.</p>
+        <div class="deck-table">
+            <div class="deck-slots" id="deckSlots"></div>
         </div>
-        <div class="deck-combo" id="deckCombo">
-            <h3>Бонусы колоды</h3>
-            <ul id="deckComboLines"></ul>
-            <p class="muted">2 карты одной расы: этим картам +1 стойкость. 3 карты: +1 урон и +2 стойкости. 4 карты: +1 сила, +2 урона, +3 стойкости. 5 карт одной расы: +2 силы, +3 урона, +4 стойкости, +1 стартовой манны. 3 разные расы: всем +1 интеллект. 4 разные расы: всем +1 интеллект и +1 стартовой манны. 5 разных рас: всем +2 интеллекта, +1 урона, +1 стартовой манны.</p>
+        <div class="deck-side">
+            <div class="deck-inspect" id="deckInspect">
+                <h3>Навыки карты</h3>
+                <p class="muted">Наведите курсор или нажмите карту, чтобы сравнить умения перед выбором в колоду.</p>
+            </div>
+            <div class="deck-combo" id="deckCombo">
+                <h3>Бонусы колоды</h3>
+                <ul id="deckComboLines"></ul>
+            </div>
+        </div>
+        <div class="deck-pool-wrap" id="deckPoolWrap">
+            <div class="deck-pool" id="deckPool"></div>
+            <div class="world-pager" id="deckPoolPager">
+                <button type="button" class="secondary" data-page-prev>Назад</button>
+                <span data-page-label>Экран 1 из 1</span>
+                <button type="button" class="secondary" data-page-next>Дальше</button>
+            </div>
         </div>
     </div>
-    <div class="deck-pool-wrap">
-        <h2>Карты коллекции</h2>
-        <p class="muted">Наведите или нажмите карту, чтобы увидеть навыки, затем положите её на свободное место или перетащите на стол.</p>
-        <div class="deck-pool" id="deckPool"></div>
+    <div class="deck-board spell-board" id="spellPane" hidden>
+        <p class="muted">С собой можно взять до 10 заклинаний. Только выбранные попадут в бой. Нажмите заклинание, затем свободное место, или перетащите его.</p>
+        <div class="spell-table">
+            <div class="spell-slots" id="spellSlots"></div>
+        </div>
+        <div class="deck-inspect" id="spellInspect">
+            <h3>Заклинание</h3>
+            <p class="muted">Нажмите заклинание, чтобы увидеть стоимость и эффект.</p>
+        </div>
+        <div class="deck-pool-wrap" id="spellPoolWrap">
+            <div class="deck-pool spell-pool" id="spellPool"></div>
+            <div class="world-pager" id="spellPoolPager">
+                <button type="button" class="secondary" data-page-prev>Назад</button>
+                <span data-page-label>Экран 1 из 1</span>
+                <button type="button" class="secondary" data-page-next>Дальше</button>
+            </div>
+        </div>
     </div>
     <div id="deckInputs"></div>
     <button type="submit" id="deckSave" disabled th:text="${submitLabel}">Сохранить колоду</button>

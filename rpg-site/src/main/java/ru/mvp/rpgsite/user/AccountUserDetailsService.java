@@ -22,6 +22,9 @@ public class AccountUserDetailsService implements UserDetailsService {
                 .or(() -> users.findByEmailIgnoreCase(value).filter(UserAccount::isEmailVerified))
                 .or(() -> findByTelegram(value))
                 .orElseThrow(() -> new UsernameNotFoundException("Пользователь не найден"));
+        if ("Тренировка".equalsIgnoreCase(account.getUsername())) {
+            throw new UsernameNotFoundException("Пользователь не найден");
+        }
         var builder = User.withUsername(account.getUsername())
                 .password(account.getPasswordHash())
                 .roles("USER");

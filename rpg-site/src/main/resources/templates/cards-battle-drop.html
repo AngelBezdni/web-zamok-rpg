@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Выпадение · Этот жестокий мир</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/battle.css}">
+</head>
+<body class="battle-window drop-window" th:attr="data-battle=${battle.publicId}">
+<div class="arena-map" aria-hidden="true">
+    <div class="arena-sky"></div>
+    <div class="arena-ridge"></div>
+    <div class="arena-ground"></div>
+    <div class="arena-fog fog-a"></div>
+    <div class="arena-fog fog-b"></div>
+</div>
+<header class="battle-top drop-top">
+    <div>
+        <p class="eyebrow">Этот жестокий мир</p>
+        <h1>Случайное выпадение</h1>
+    </div>
+    <p class="drop-lead" id="dropHint">Три карты падают рубашкой вверх. Выберите одну.</p>
+</header>
+<p class="battle-error" id="dropError" hidden></p>
+<main class="drop-stage" id="dropStage"></main>
+<div class="drop-actions">
+    <button type="button" class="button" id="convertDrop" hidden>Преобразовать в опыт</button>
+    <a class="button" id="leaveBattle" th:href="@{/cards}">Выйти из боя</a>
+</div>
+<script th:inline="javascript">
+    window.dropBoot = {
+        publicId: [[${battle.publicId}]],
+        winner: [[${winner}]],
+        drop: [[${drop}]]
+    };
+</script>
+<script th:src="@{/js/drop.js}"></script>
+</body>
+</html>

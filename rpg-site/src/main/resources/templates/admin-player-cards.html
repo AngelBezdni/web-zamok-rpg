@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Карты игроков')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Карты игроков</h1>
+        <p class="lead">Здесь можно удалить карты и заклинания у любого пользователя. После удаления всех карт героев игрок снова выбирает стартовый набор.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p class="hero-actions">
+            <a class="button secondary" th:href="@{/admin}">Админка</a>
+            <a class="button secondary" th:href="@{/admin/cards}">Каталог карт</a>
+        </p>
+        <form th:action="@{/admin/player-cards/clear-all}" method="post"
+              onsubmit="return confirm('Удалить карты и заклинания у всех пользователей?');">
+            <button type="submit">Удалить карты у всех пользователей</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Игроки</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Логин</th>
+                    <th>Карты героев</th>
+                    <th>Заклинания</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="player : ${players}">
+                    <td th:text="${player.username}">login</td>
+                    <td th:text="${player.cards}">0</td>
+                    <td th:text="${player.spells}">0</td>
+                    <td>
+                        <a class="button secondary" th:href="@{'/admin/player-cards/' + ${player.id}}">Открыть карты</a>
+                        <form th:action="@{'/admin/player-cards/' + ${player.id} + '/clear'}" method="post"
+                              onsubmit="return confirm('Удалить все карты этого пользователя?');">
+                            <button class="secondary" type="submit">Удалить все карты</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

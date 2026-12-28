@@ -19,6 +19,8 @@ public class CardMatchService {
     private final CardMatchQueueRepository queue;
     private final CardBattleRepository battleRepo;
     private final UserAccountRepository users;
+    private final TrainingOpponent training;
+    private final SpellService spells;
 
     public CardMatchService(
             CardGameService game,
@@ -26,7 +28,9 @@ public class CardMatchService {
             PlayerCardRatingRepository ratings,
             CardMatchQueueRepository queue,
             CardBattleRepository battleRepo,
-            UserAccountRepository users
+            UserAccountRepository users,
+            TrainingOpponent training,
+            SpellService spells
     ) {
         this.game = game;
         this.battles = battles;
@@ -34,9 +38,23 @@ public class CardMatchService {
         this.queue = queue;
         this.battleRepo = battleRepo;
         this.users = users;
+        this.training = training;
+        this.spells = spells;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
+    public CardBattle startPractice(UserAccount user) {
+        requireReady(user);
+        queue.deleteById(user.getId());
+        UserAccount bot = training.ensureReady();
+        spells.ensureLoadout(bot.getId());
+        if (!game.hasSavedDeck(bot.getId())) {
+            throw new BusinessException("Тренировочный противник ещё не готов.");
+        }
+        return battles.startPractice(user.getId(), bot.getId());
+    }
+
+    @Transactional
     public List<Neighbor> neighbors(UserAccount user) {
         List<RankedPlayer> table = rankedReadyPlayers();
         int index = indexOf(table, user.getId());
@@ -172,8 +190,12 @@ public class CardMatchService {
         if (!game.hasAccess(user)) {
             throw new BusinessException("Сначала купите доступ к «Этому жестокому миру».");
         }
+        spells.ensureLoadout(user.getId());
         if (!game.hasSavedDeck(user.getId())) {
             throw new BusinessException("Сначала сохраните колоду из 5 карт.");
+        }
+        if (spells.deck(user.getId()).size() > CardRules.SPELL_DECK_SIZE) {
+            throw new BusinessException("С собой можно взять не больше 10 заклинаний.");
         }
         if (battleRepo.findActiveForUser(user.getId()).isPresent()) {
             throw new BusinessException("Сначала закончите текущий бой.");
@@ -196,7 +218,8 @@ public class CardMatchService {
         if (table.stream().anyMatch(row -> row.userId().equals(account.getId()))) {
             return;
         }
-        if (!game.hasSavedDeck(account.getId())) {
+        spells.ensureLoadout(account.getId());
+        if (!game.hasSavedDeck(account.getId()) || training.isBot(account)) {
             return;
         }
         PlayerCardRating rating = ratings.findById(account.getId()).orElse(null);

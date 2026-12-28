@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav class="world-nav" th:fragment="nav (active)">
+    <a th:href="@{/cards}" th:classappend="${active}=='collection' ? 'active'">Коллекция</a>
+    <a th:href="@{/cards/hero}" th:classappend="${active}=='hero' ? 'active'">Герой</a>
+    <a th:href="@{/cards/deck}" th:classappend="${active}=='deck' ? 'active'">Колода</a>
+    <a th:href="@{/cards/battle}" th:classappend="${active}=='battle' ? 'active'">Бой</a>
+    <a th:href="@{/cards/rating}" th:classappend="${active}=='rating' ? 'active'">Рейтинг</a>
+    <a th:href="@{/cards/order}" th:classappend="${active}=='order' ? 'active'">Заказ</a>
+</nav>
+</body>
+</html>

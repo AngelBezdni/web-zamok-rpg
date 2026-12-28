@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Заявки на карты')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
+<main class="wrap stack admin-cards">
+    <section class="hero">
+        <h1>Заявки на карты</h1>
+        <p class="lead">Здесь собраны заказы пользователей на персонажей и заклинания. По заявке можно сгенерировать картинку и внедрить карту в игру.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p class="hero-actions">
+            <a class="button secondary" th:href="@{/admin}">Админка</a>
+            <a class="button secondary" th:href="@{/admin/cards}">Каталог карт</a>
+        </p>
+    </section>
+    <section class="card">
+        <p class="muted" th:if="${#lists.isEmpty(orders)}">Заявок пока нет.</p>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(orders)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Когда</th>
+                    <th>Игрок</th>
+                    <th>Тип</th>
+                    <th>Имя</th>
+                    <th>Ранг</th>
+                    <th>Уровень</th>
+                    <th>Урон</th>
+                    <th>Статус</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${orders}">
+                    <td th:text="${row.createdAt}">дата</td>
+                    <td th:text="${row.username}">игрок</td>
+                    <td th:text="${row.kindLabel}">тип</td>
+                    <td th:text="${row.name}">имя</td>
+                    <td th:text="${row.rarityLabel}">ранг</td>
+                    <td th:text="${row.cardLevel} + '★'">1</td>
+                    <td th:text="${row.damage}">0</td>
+                    <td th:text="${row.statusLabel}">Новая</td>
+                    <td><a class="button secondary" th:href="@{'/admin/card-orders/' + ${row.id}}">Открыть</a></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

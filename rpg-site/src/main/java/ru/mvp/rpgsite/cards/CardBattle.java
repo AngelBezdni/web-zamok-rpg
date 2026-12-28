@@ -46,6 +46,9 @@ public class CardBattle {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    @Column(nullable = false)
+    private boolean practice;
+
     public Long getId() { return id; }
     public String getPublicId() { return publicId; }
     public void setPublicId(String publicId) { this.publicId = publicId; }
@@ -67,4 +70,6 @@ public class CardBattle {
     public void setTurnStartedAt(Instant turnStartedAt) { this.turnStartedAt = turnStartedAt; }
     public Instant getFinishedAt() { return finishedAt; }
     public void setFinishedAt(Instant finishedAt) { this.finishedAt = finishedAt; }
+    public boolean isPractice() { return practice; }
+    public void setPractice(boolean practice) { this.practice = practice; }
 }

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Стартовые карты')}"></head>
+<body class="world">
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap world-main">
+    <header class="world-bar">
+        <h1>Стартовые карты</h1>
+        <p class="lead" th:if="${offer != null and !#lists.isEmpty(offer)}">Перед вами 20 закрытых карт. Открыть можно только 5. Первые 5 открытых карт вы забираете, первая из них станет главным героем.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    </header>
+    <section class="world-fill">
+        <div class="starter-draft">
+            <div class="starter-grid" id="starterGrid">
+                <form th:each="card, stat : ${offer}" th:action="@{/cards/draft/open}" method="post">
+                    <input type="hidden" name="slot" th:value="${stat.index}">
+                    <button type="submit" class="starter-card"
+                            th:classappend="${card.opened} ? ' picked revealed'"
+                            th:disabled="${card.opened}">
+                        <span class="starter-back" th:unless="${card.opened}">Карта</span>
+                        <span class="starter-face" th:if="${card.opened}">
+                            <img th:if="${card.imageUrl != null}" th:src="${card.imageUrl}" alt="">
+                            <span class="card-badge card-race" th:if="${card.raceCode != null}" th:title="${card.raceName}">
+                                <img th:src="@{'/img/races/' + ${#strings.toLowerCase(card.raceCode)} + '.svg'}" th:alt="${card.raceName}">
+                            </span>
+                            <span class="starter-caption">
+                                <strong th:text="${card.name}">Герой</strong>
+                                <small th:text="${card.raceName} + ' · ' + ${card.className} + ' · ' + ${card.rarityLabel}">Раса</small>
+                            </span>
+                        </span>
+                    </button>
+                </form>
+            </div>
+            <div class="world-pager starter-actions">
+                <span th:text="'Открыто ' + ${openedCount} + ' из 5'">Открыто 0 из 5</span>
+            </div>
+        </div>
+    </section>
+</main>
+</body>
+</html>

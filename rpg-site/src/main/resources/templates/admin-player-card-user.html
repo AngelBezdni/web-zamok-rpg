@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Карты игрока')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1 th:text="'Карты: ' + ${player.username}">Карты игрока</h1>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p class="hero-actions">
+            <a class="button secondary" th:href="@{/admin/player-cards}">К списку игроков</a>
+        </p>
+        <form th:action="@{'/admin/player-cards/' + ${player.userId} + '/clear'}" method="post"
+              onsubmit="return confirm('Удалить все карты этого пользователя?');">
+            <button type="submit">Удалить все карты пользователя</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Карты героев</h2>
+        <p class="muted" th:if="${#lists.isEmpty(player.cards)}">Карт героев нет.</p>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(player.cards)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Карта</th>
+                    <th>Раса</th>
+                    <th>Редкость</th>
+                    <th>Уровень</th>
+                    <th>Копии</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="card : ${player.cards}">
+                    <td th:text="${card.name}">Карта</td>
+                    <td th:text="${card.raceName}">Раса</td>
+                    <td th:text="${card.rarityLabel}">Редкость</td>
+                    <td th:text="${card.stars} + '★'">1★</td>
+                    <td th:text="${card.copies}">1</td>
+                    <td>
+                        <form th:action="@{'/admin/player-cards/' + ${player.userId} + '/cards/' + ${card.id} + '/delete'}" method="post"
+                              onsubmit="return confirm('Удалить эту карту у пользователя?');">
+                            <button class="secondary" type="submit">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Заклинания</h2>
+        <p class="muted" th:if="${#lists.isEmpty(player.spells)}">Заклинаний нет.</p>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(player.spells)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Заклинание</th>
+                    <th>Редкость</th>
+                    <th>Копии</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="spell : ${player.spells}">
+                    <td th:text="${spell.name}">Заклинание</td>
+                    <td th:text="${spell.rarityLabel}">Редкость</td>
+                    <td th:text="${spell.copies}">1</td>
+                    <td>
+                        <form th:action="@{'/admin/player-cards/' + ${player.userId} + '/spells/' + ${spell.id} + '/delete'}" method="post"
+                              onsubmit="return confirm('Удалить это заклинание у пользователя?');">
+                            <button class="secondary" type="submit">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

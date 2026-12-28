@@ -47,6 +47,9 @@ public class AdminService {
         }
         List<ClientRow> clients = new ArrayList<>();
         for (UserAccount user : users.findAllByOrderByCreatedAtDesc()) {
+            if ("Тренировка".equalsIgnoreCase(user.getUsername())) {
+                continue;
+            }
             Subscription subscription = byUser.get(user.getId());
             clients.add(new ClientRow(
                     user.getId(),

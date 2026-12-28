@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Заказ заклинания')}"></head>
+<body class="world">
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap world-main">
+    <header class="world-bar">
+        <div class="world-actions">
+            <h1>Заказать карту заклинания или проклятия</h1>
+            <p class="lead">Все поля обязательны. По ним администратор сгенерирует карту и внедрит её в игру.</p>
+        </div>
+        <div th:replace="~{fragments/world-nav :: nav('order')}"></div>
+        <div class="world-tabs" data-tabs="order-spell">
+            <button type="button" class="active" data-tab="card">Карта</button>
+            <button type="button" data-tab="effect">Действие</button>
+            <button type="button" data-tab="art">Картинка</button>
+        </div>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    </header>
+    <section class="world-fill">
+        <form class="order-form" th:action="@{/cards/order/spell}" method="post">
+            <div class="world-pane" data-pane-group="order-spell" data-pane="card">
+                <div class="order-grid">
+                    <label>Имя заклинания<input name="name" maxlength="80" th:value="${form.name}"></label>
+                    <label>Код латиницей, если есть<input name="code" maxlength="64" th:value="${form.code}" placeholder="novoe-zaklinanie"></label>
+                    <label>Тип
+                        <select name="spellType">
+                            <option value="DAMAGE" th:selected="${form.spellType == 'DAMAGE'}">Урон</option>
+                            <option value="HEAL" th:selected="${form.spellType == 'HEAL'}">Лечение</option>
+                            <option value="WEAKEN" th:selected="${form.spellType == 'WEAKEN'}">Ослабление</option>
+                            <option value="DOT" th:selected="${form.spellType == 'DOT'}">Проклятие, тлен</option>
+                        </select>
+                    </label>
+                    <label>Ранг
+                        <select name="rarity" th:insert="~{fragments/rarity-options :: options(${form.rarity})}"></select>
+                    </label>
+                    <label>Уровень
+                        <select name="cardLevel">
+                            <option th:each="star : ${#numbers.sequence(1, 5)}" th:value="${star}" th:selected="${star == form.cardLevel}" th:text="${star} + '★'">1</option>
+                        </select>
+                    </label>
+                    <label class="wide">Описание<textarea name="description" th:text="${form.description}"></textarea></label>
+                </div>
+            </div>
+            <div class="world-pane" data-pane-group="order-spell" data-pane="effect" hidden>
+                <div class="order-grid">
+                    <label>Сколько урона или силы<input type="number" min="1" name="damage" th:value="${form.damage}"></label>
+                    <label>Ходы<input type="number" min="0" name="durationTurns" th:value="${form.durationTurns}"></label>
+                    <label>Мана<input type="number" min="1" name="manaCost" th:value="${form.manaCost}"></label>
+                    <label class="wide">Какое действие производит<textarea name="actionText" th:text="${form.actionText}"></textarea></label>
+                    <label class="wide">Какие требования<textarea name="requirements" th:text="${form.requirements}"></textarea></label>
+                </div>
+            </div>
+            <div class="world-pane" data-pane-group="order-spell" data-pane="art" hidden>
+                <div class="order-grid">
+                    <label class="wide">Что должно быть на карте<textarea name="appearance" th:text="${form.appearance}"></textarea></label>
+                    <p class="muted wide">Картинка будет размером с игральную карту. Опишите один ясный образ заклинания без мелких деталей.</p>
+                </div>
+            </div>
+            <div class="order-submit">
+                <button type="submit">Отправить заявку</button>
+                <a class="button secondary" th:href="@{/cards/order}">К заявкам</a>
+            </div>
+        </form>
+        <div></div>
+    </section>
+</main>
+<script th:src="@{/js/world.js}"></script>
+</body>
+</html>

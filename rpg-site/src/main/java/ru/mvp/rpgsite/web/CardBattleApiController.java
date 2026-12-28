@@ -16,10 +16,8 @@ import ru.mvp.rpgsite.cards.CardBattle;
 import ru.mvp.rpgsite.cards.CardBattleChat;
 import ru.mvp.rpgsite.cards.CardBattleRepository;
 import ru.mvp.rpgsite.cards.CardBattleService;
-import ru.mvp.rpgsite.cards.CardCatalog;
 import ru.mvp.rpgsite.cards.CardGameService;
 import ru.mvp.rpgsite.cards.CardMatchService;
-import ru.mvp.rpgsite.cards.CardReward;
 import ru.mvp.rpgsite.cards.CardRules;
 import ru.mvp.rpgsite.common.BusinessException;
 import ru.mvp.rpgsite.user.UserAccount;
@@ -88,6 +86,23 @@ public class CardBattleApiController {
         }
     }
 
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/spell")
+    public ResponseEntity<Map<String, Object>> spell(
+            Principal principal,
+            @PathVariable String publicId,
+            @RequestParam int handIndex,
+            @RequestParam String targetSide,
+            @RequestParam int targetSlot
+    ) {
+        try {
+            UserAccount user = requireAccess(principal);
+            CardBattle battle = battles.playSpell(user, publicId, handIndex, targetSide, targetSlot);
+            return ResponseEntity.ok(snapshot(user, battle, null));
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
     @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/give-up")
     public ResponseEntity<Map<String, Object>> giveUp(Principal principal, @PathVariable String publicId) {
         try {
@@ -120,39 +135,63 @@ public class CardBattleApiController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("publicId", battle.getPublicId());
         body.put("status", battle.getStatus());
+        body.put("practice", battle.isPractice());
         body.put("round", state.round);
         body.put("myTurn", "ACTIVE".equals(battle.getStatus()) && battle.getTurnUserId().equals(user.getId()));
         body.put("remainingMs", battles.remainingMs(battle));
         body.put("turnSeconds", CardRules.TURN_SECONDS);
-        body.put("me", sideView(me));
-        body.put("enemy", sideView(enemy));
+        body.put("me", sideView(me, true));
+        body.put("enemy", sideView(battles.hiddenSpells(enemy), false));
         body.put("myHero", me.hero());
         body.put("enemyHero", enemy.hero());
         body.put("log", state.log);
         body.put("chat", chatView(battles.chatOf(battle.getId())));
         body.put("error", error);
-        CardReward reward = battles.rewardOf(battle.getId());
-        if (reward != null && reward.getUserId().equals(user.getId())) {
-            CardCatalog card = game.requireCatalog(reward.getCatalogId());
-            Map<String, Object> drop = new LinkedHashMap<>();
-            drop.put("name", card.getName());
-            drop.put("rarity", card.getRarity());
-            drop.put("rarityLabel", CardRules.rarityLabel(card.getRarity()));
-            drop.put("raceName", CardRules.raceName(card.getRaceCode()));
-            drop.put("description", card.getDescription());
-            body.put("reward", drop);
-        } else {
-            body.put("reward", null);
-        }
+        body.put("drop", battles.dropView(user, battle));
+        body.put("reward", null);
         return body;
     }
 
-    private Map<String, Object> sideView(BattleState.Side side) {
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/pick")
+    public ResponseEntity<Map<String, Object>> pick(
+            Principal principal,
+            @PathVariable String publicId,
+            @RequestParam int slot
+    ) {
+        try {
+            UserAccount user = requireAccess(principal);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("drop", battles.pickDrop(user, publicId, slot));
+            return ResponseEntity.ok(body);
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/convert")
+    public ResponseEntity<Map<String, Object>> convert(
+            Principal principal,
+            @PathVariable String publicId
+    ) {
+        try {
+            UserAccount user = requireAccess(principal);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("drop", battles.convertDrop(user, publicId));
+            return ResponseEntity.ok(body);
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
+    private Map<String, Object> sideView(BattleState.Side side, boolean own) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("username", side.username);
         view.put("board", side.board);
         view.put("reserve", side.reserve);
         view.put("reserveCount", side.reserve.size());
+        view.put("spellHand", own ? side.spellHand : List.of());
+        view.put("spellDeckCount", side.spellDeckCount);
+        view.put("spellHandCount", side.spellHandCount);
         BattleState.Fighter hero = side.hero();
         view.put("mana", hero == null ? 0 : hero.mana);
         view.put("maxMana", hero == null ? 10 : hero.maxMana);

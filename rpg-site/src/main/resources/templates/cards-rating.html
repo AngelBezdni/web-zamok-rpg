@@ -1,44 +1,61 @@
 <!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Рейтинг')}"></head>
-<body>
+<body class="world">
 <div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
-<main class="wrap stack">
-    <section class="hero">
-        <h1>Рейтинг</h1>
-        <p class="lead">После победы рейтинг растёт, после поражения падает.</p>
-    </section>
-    <section class="card">
-        <h2>Игроки</h2>
-        <table>
-            <thead><tr><th>Игрок</th><th>Рейтинг</th><th>Победы</th><th>Поражения</th></tr></thead>
-            <tbody>
-            <tr th:each="row : ${players}">
-                <td th:text="${row.username}">login</td>
-                <td th:text="${row.rating}">1000</td>
-                <td th:text="${row.wins}">0</td>
-                <td th:text="${row.losses}">0</td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-    <section class="card">
-        <h2>Персонажи</h2>
-        <table>
-            <thead><tr><th>Владелец</th><th>Герой</th><th>Раса</th><th>Звёзды</th><th>Рейтинг</th></tr></thead>
-            <tbody>
-            <tr th:each="row : ${cards}">
-                <td th:text="${row.username}">login</td>
-                <td th:text="${row.name}">Герой</td>
-                <td th:text="${row.raceName}">Раса</td>
-                <td th:text="${row.stars} + '★'">1</td>
-                <td th:text="${row.rating}">0</td>
-            </tr>
-            </tbody>
-        </table>
-        <p><a th:href="@{/cards}">К коллекции</a></p>
+<main class="wrap world-main">
+    <header class="world-bar">
+        <div class="world-actions">
+            <h1>Рейтинг</h1>
+            <p class="lead">После победы рейтинг растёт, после поражения падает.</p>
+        </div>
+        <div th:replace="~{fragments/world-nav :: nav('rating')}"></div>
+        <div class="world-tabs" data-tabs="rating">
+            <button type="button" class="active" data-tab="players">Игроки</button>
+            <button type="button" data-tab="cards">Персонажи</button>
+        </div>
+    </header>
+    <section class="world-fill">
+        <div class="world-pane" data-pane-group="rating" data-pane="players">
+            <table data-page-table="playersPager">
+                <thead><tr><th>Игрок</th><th>Рейтинг</th><th>Победы</th><th>Поражения</th></tr></thead>
+                <tbody>
+                <tr th:each="row : ${players}">
+                    <td th:text="${row.username}">login</td>
+                    <td th:text="${row.rating}">1000</td>
+                    <td th:text="${row.wins}">0</td>
+                    <td th:text="${row.losses}">0</td>
+                </tr>
+                </tbody>
+            </table>
+            <div class="world-pager" id="playersPager">
+                <button type="button" class="secondary" data-page-prev>Назад</button>
+                <span data-page-label>Экран 1 из 1</span>
+                <button type="button" class="secondary" data-page-next>Дальше</button>
+            </div>
+        </div>
+        <div class="world-pane" data-pane-group="rating" data-pane="cards" hidden>
+            <table data-page-table="cardsPager">
+                <thead><tr><th>Владелец</th><th>Герой</th><th>Раса</th><th>Звёзды</th><th>Рейтинг</th></tr></thead>
+                <tbody>
+                <tr th:each="row : ${cards}">
+                    <td th:text="${row.username}">login</td>
+                    <td th:text="${row.name}">Герой</td>
+                    <td th:text="${row.raceName}">Раса</td>
+                    <td th:text="${row.stars} + '★'">1</td>
+                    <td th:text="${row.rating}">0</td>
+                </tr>
+                </tbody>
+            </table>
+            <div class="world-pager" id="cardsPager">
+                <button type="button" class="secondary" data-page-prev>Назад</button>
+                <span data-page-label>Экран 1 из 1</span>
+                <button type="button" class="secondary" data-page-next>Дальше</button>
+            </div>
+        </div>
+        <div></div>
     </section>
 </main>
-<div th:replace="~{fragments/layout :: footer}"></div>
+<script th:src="@{/js/world.js}"></script>
 </body>
 </html>

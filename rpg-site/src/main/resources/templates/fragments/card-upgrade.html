@@ -4,16 +4,20 @@
 <div class="card-upgrade" th:fragment="box (card)">
     <p class="small" th:text="'Уровень ' + ${card.stars} + '★ · открыто навыков ' + ${card.openSkills} + ' из 5 · побед карты ' + ${card.wins}">Уровень</p>
     <div th:if="${card.stars < 5}">
-        <p class="muted small" th:text="'До ' + (${card.stars} + 1) + '★: сложить ' + ${card.mergeCostText} + ' (есть ' + ${card.copies} + ') или набрать ' + ${card.winsNeededText} + ' этой карты (сейчас ' + ${card.wins} + ')'"></p>
-        <form th:if="${card.canMerge}" th:action="@{'/cards/' + ${card.playerCardId} + '/merge'}" method="post">
-            <button type="submit" th:text="'Сложить ' + ${card.mergeCostText}">Сложить копии</button>
+        <p class="muted small" th:text="'Опыт: ' + ${card.experience} + ' / ' + ${card.xpToNext} + '. Победа даёт ' + 100 + ' опыта картам, которые были в бою.'"></p>
+        <p class="muted small">Лестница: 1000 опыта до 2★, 3000 до 3★, 9000 до 4★, 27000 до 5★.</p>
+        <form th:if="${card.canConvert}" th:action="@{'/cards/' + ${card.playerCardId} + '/convert'}" method="post">
+            <button type="submit">Преобразовать копию в 500 опыта</button>
         </form>
-        <form th:if="${card.canTrain}" th:action="@{'/cards/' + ${card.playerCardId} + '/train'}" method="post">
-            <button type="submit" th:text="'Повысить уровень за ' + ${card.winsNeededText}">Повысить уровень</button>
-        </form>
-        <p class="muted small" th:if="${!card.canMerge and !card.canTrain}">Пока не хватает копий и побед. Победа в бою засчитывается картам колоды.</p>
+        <p class="muted small" th:if="${card.copies > 1}" th:text="'Лишних копий: ' + (${card.copies} - 1)"></p>
+        <p class="muted small" th:if="${!card.canConvert}">Опыт копится за победы карт, которые были в бою. Лишнюю копию можно превратить в опыт.</p>
     </div>
-    <p class="muted small" th:if="${card.stars >= 5}">Карта прокачана до 5★. Открыты все 5 навыков.</p>
+    <div th:if="${card.stars >= 5}">
+        <p class="muted small">Карта прокачана до 5★. Открыты все 5 навыков.</p>
+        <form th:if="${card.canConvert}" th:action="@{'/cards/' + ${card.playerCardId} + '/convert'}" method="post">
+            <button type="submit">Преобразовать копию в 500 опыта</button>
+        </form>
+    </div>
 </div>
 </body>
 </html>

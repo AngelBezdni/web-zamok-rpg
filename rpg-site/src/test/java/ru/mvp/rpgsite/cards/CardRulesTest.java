@@ -10,6 +10,13 @@ class CardRulesTest {
     void legendarySkillsAreStrongerThanRare() {
         assertTrue(CardRules.skillBasePower("LEGENDARY", "ATTACK") > CardRules.skillBasePower("RARE", "ATTACK"));
         assertTrue(CardRules.curseDuration("LEGENDARY") > CardRules.curseDuration("RARE"));
+        assertEquals("healthy", CardRules.portraitState(10, 16));
+        assertEquals("wounded", CardRules.portraitState(8, 16));
+        assertEquals("dead", CardRules.portraitState(0, 16));
+        assertEquals(12, CardRules.rarities().size());
+        assertEquals("Уникальная", CardRules.rarityLabel("UNIQUE"));
+        assertEquals("Абсолютная", CardRules.rarityLabel("ABSOLUTE"));
+        assertTrue(CardRules.skillBasePower("ABSOLUTE", "ATTACK") > CardRules.skillBasePower("LEGENDARY", "ATTACK"));
         assertEquals(96, CardCatalogData.heroes().size());
         assertEquals(120, CardRules.TURN_SECONDS);
         assertEquals(5, CardRules.DECK_SIZE);
@@ -20,12 +27,46 @@ class CardRulesTest {
         assertEquals(10, CardRules.gainMana(9, 3));
         assertEquals(1, HeroTree.upgradeCost(0));
         assertEquals(3, HeroTree.upgradeCost(2));
-        assertTrue(HeroTree.nodeText("BLADE", 1).contains("Клинок") || HeroTree.nodeText("BLADE", 1).contains("удар героя"));
+        assertTrue(HeroTree.nodeText("seryy-sledopyt", "BLADE", 1).contains("Рывок следопыта"));
+        assertTrue(HeroTree.nodeText("ten-fonarya", "BLADE", 1).contains("Удар тени героя"));
+        assertEquals("Охота", HeroTree.branchName("seryy-sledopyt", "BLADE"));
+        assertEquals("Тень", HeroTree.branchName("ten-fonarya", "BLADE"));
+        assertEquals(3, HeroTree.guard("bazaltovyy-strazh", 2));
+        assertEquals(0, HeroTree.guard("seryy-sledopyt", 1));
         assertEquals(82, CardRules.accuracy(7));
         assertEquals(18, CardRules.missChance(7));
+        assertEquals(7, CardRules.classes().size());
+        assertEquals("Танк", CardRules.classLabel("TANK"));
+        assertEquals(93, CardRules.accuracy(8, 6, 3));
+        assertEquals(8, CardRules.endureHit(10, 4));
+        assertEquals(3, CardRules.turnManaGain(3));
+        assertEquals(2, CardRules.turnManaGain(2));
         int[] range = CardRules.damageRange(6, 7, 8, 2, 0, 1.0);
         assertEquals(13, range[0]);
         assertEquals(15, range[1]);
+        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("Ослабляет выбранного врага"));
         assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("слабее на 2"));
+        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("в течение 2 ходов"));
+        assertEquals("1 хода", CardRules.turnsDuring(1));
+        assertEquals("3 ходов", CardRules.turnsDuring(3));
+        assertTrue(CardRules.skillEffect("HEAL", 2, 4, 0, 6, 7, 8).contains("Лечит выбранного союзника"));
+        assertTrue(CardRules.skillEffect("ATTACK", 1, 3, 0, 6, 8, 8).contains("Бьёт выбранного врага"));
+        String kitsune = CardRules.skillEffect(
+                "ATTACK", "ATTACK", 3, 0, 6, 8, 8, 2,
+                java.util.List.of("DEMON", "ANGEL", "DRAGON"),
+                java.util.List.of("FAIRY", "GOLEM")
+        );
+        assertTrue(kitsune.contains("Бьёт выбранного врага"));
+        assertTrue(kitsune.contains("урон от 14 до 16"));
+        assertTrue(kitsune.contains("Против демонов, ангелов и драконидов от 18 до 20"));
+        assertTrue(kitsune.contains("Против фей и големов от 11 до 13"));
+        assertTrue(!kitsune.contains("уязвимой"));
+        assertEquals(1000, CardRules.xpToNext(1));
+        assertEquals(3000, CardRules.xpToNext(2));
+        assertEquals(9000, CardRules.xpToNext(3));
+        assertEquals(27000, CardRules.xpToNext(4));
+        assertEquals(-1, CardRules.xpToNext(5));
+        assertEquals(100, CardRules.WIN_XP);
+        assertEquals(500, CardRules.DUPLICATE_XP);
     }
 }

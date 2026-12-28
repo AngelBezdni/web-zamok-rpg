@@ -33,7 +33,13 @@ public class CardSkill {
     @Column(name = "duration_turns", nullable = false)
     private int durationTurns;
 
-    @Column(nullable = false)
+    @Column(name = "mana_cost", nullable = false)
+    private int manaCost = 2;
+
+    @Column(name = "effect_kind", nullable = false, length = 16)
+    private String effectKind = "ATTACK";
+
+    @Column(nullable = false, length = 500)
     private String description;
 
     public Long getId() { return id; }
@@ -49,6 +55,10 @@ public class CardSkill {
     public void setPower(int power) { this.power = power; }
     public int getDurationTurns() { return durationTurns; }
     public void setDurationTurns(int durationTurns) { this.durationTurns = durationTurns; }
+    public int getManaCost() { return manaCost; }
+    public void setManaCost(int manaCost) { this.manaCost = manaCost; }
+    public String getEffectKind() { return effectKind; }
+    public void setEffectKind(String effectKind) { this.effectKind = effectKind; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 }

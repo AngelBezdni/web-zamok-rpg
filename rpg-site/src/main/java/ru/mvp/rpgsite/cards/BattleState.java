@@ -31,9 +31,13 @@ public class BattleState {
         public List<Fighter> reserve = new ArrayList<>();
         public List<Fighter> fallen = new ArrayList<>();
         public List<String> comboNotes = new ArrayList<>();
+        public List<SpellCard> spellDeck = new ArrayList<>();
+        public List<SpellCard> spellHand = new ArrayList<>();
+        public int spellDeckCount;
+        public int spellHandCount;
 
         public boolean empty() {
-            return living(board).isEmpty() && reserve.isEmpty();
+            return living(board).isEmpty() && living(reserve).isEmpty();
         }
 
         public Fighter hero() {
@@ -67,6 +71,8 @@ public class BattleState {
         public String name;
         public String raceCode;
         public String raceName;
+        public String classCode;
+        public String className;
         public String rarity;
         public String description;
         public int stars;
@@ -77,23 +83,44 @@ public class BattleState {
         public int maxHp;
         public int accuracy;
         public int missChance;
+        public int speed;
+        public int endurance;
         public int attackMin;
         public int attackMax;
         public int mana;
         public int maxMana = 10;
         public boolean hero;
+        public String heroCode;
         public int bladeRank;
         public int wardRank;
         public int willRank;
         public String imageUrl;
+        public String woundedImageUrl;
+        public String deadImageUrl;
+        public List<String> preyRaces = new ArrayList<>();
+        public List<String> toughRaces = new ArrayList<>();
         public List<SkillView> skills = new ArrayList<>();
         public List<Curse> curses = new ArrayList<>();
+    }
+
+    public static class SpellCard {
+        public Long playerSpellId;
+        public Long spellId;
+        public String name;
+        public String spellType;
+        public int power;
+        public int durationTurns;
+        public int manaCost;
+        public String description;
+        public String rarity;
+        public String rarityLabel;
     }
 
     public static class SkillView {
         public int slot;
         public String name;
         public String skillType;
+        public String effectKind;
         public int power;
         public int durationTurns;
         public String description;

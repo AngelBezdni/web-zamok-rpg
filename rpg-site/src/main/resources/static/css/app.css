@@ -81,6 +81,7 @@ body {
 
 a { color: var(--brass); text-decoration: none; }
 a:hover { text-decoration: underline; }
+a.button, a.button:hover { color: #1a140c; text-decoration: none; }
 
 .wrap {
     width: min(1120px, calc(100% - 32px));
@@ -165,6 +166,11 @@ main { padding: 32px 0 64px; }
 }
 
 .hero-copy h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 0.95; margin-bottom: 16px; }
+
+.hero-actions form,
+td form {
+    display: inline;
+}
 
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
@@ -284,7 +290,7 @@ textarea { min-height: 90px; }
     background: rgba(10, 8, 16, 0.55);
 }
 
-.game-card img, .card-art {
+.game-card .card-face-art > img, .card-art {
     display: block;
     width: 100%;
     height: auto;
@@ -364,8 +370,8 @@ textarea { min-height: 90px; }
 .deck-slot.drop-ready,
 .deck-card.selected { outline: 2px solid var(--brass); outline-offset: 1px; }
 
-.deck-slot img,
-.deck-card img {
+.deck-slot .card-face-art > img,
+.deck-card .card-face-art > img {
     display: block;
     width: 100%;
     height: 150px;
@@ -489,22 +495,41 @@ textarea { min-height: 90px; }
 }
 
 .rarity-RARE,
-.deck-slot.filled.rarity-RARE {
-    border-color: #ff8ec8;
-    box-shadow: 0 0 12px rgba(255, 142, 200, 0.45);
-}
-
+.deck-slot.filled.rarity-RARE { border-color: #ff8ec8; box-shadow: 0 0 12px rgba(255, 142, 200, 0.45); }
+.rarity-FINE,
+.deck-slot.filled.rarity-FINE { border-color: #ff9db8; box-shadow: 0 0 12px rgba(255, 157, 184, 0.48); }
+.rarity-SELECT,
+.deck-slot.filled.rarity-SELECT { border-color: #ffb08f; box-shadow: 0 0 13px rgba(255, 176, 143, 0.5); }
+.rarity-ELITE,
+.deck-slot.filled.rarity-ELITE { border-color: #f0a36e; box-shadow: 0 0 13px rgba(240, 163, 110, 0.52); }
 .rarity-EPIC,
-.deck-slot.filled.rarity-EPIC {
-    border-color: #e8a36a;
-    box-shadow: 0 0 14px rgba(232, 163, 106, 0.55);
-}
-
+.deck-slot.filled.rarity-EPIC { border-color: #e8a36a; box-shadow: 0 0 14px rgba(232, 163, 106, 0.55); }
+.rarity-UNIQUE,
+.deck-slot.filled.rarity-UNIQUE { border-color: #f0b85c; box-shadow: 0 0 14px rgba(240, 184, 92, 0.58); }
+.rarity-MYTHIC,
+.deck-slot.filled.rarity-MYTHIC { border-color: #f5c45a; box-shadow: 0 0 15px rgba(245, 196, 90, 0.62); }
+.rarity-RELIC,
+.deck-slot.filled.rarity-RELIC { border-color: #f8d06a; box-shadow: 0 0 15px rgba(248, 208, 106, 0.68); }
 .rarity-LEGENDARY,
-.deck-slot.filled.rarity-LEGENDARY {
+.deck-slot.filled.rarity-LEGENDARY,
+.rarity-ANCIENT,
+.deck-slot.filled.rarity-ANCIENT,
+.rarity-DIVINE,
+.deck-slot.filled.rarity-DIVINE,
+.rarity-ABSOLUTE,
+.deck-slot.filled.rarity-ABSOLUTE {
     border-color: #ffe08a;
     box-shadow: 0 0 16px rgba(255, 214, 90, 0.85), 0 0 28px rgba(255, 196, 60, 0.45);
     animation: gold-frame 1.8s ease-in-out infinite;
+}
+.rarity-ANCIENT,
+.deck-slot.filled.rarity-ANCIENT { border-color: #ffe9a8; }
+.rarity-DIVINE,
+.deck-slot.filled.rarity-DIVINE { border-color: #fff1c4; }
+.rarity-ABSOLUTE,
+.deck-slot.filled.rarity-ABSOLUTE {
+    border-color: #fff8dc;
+    box-shadow: 0 0 20px rgba(255, 244, 200, 0.95), 0 0 36px rgba(255, 214, 90, 0.7);
 }
 
 .race-VAMPIRE { background: linear-gradient(180deg, #4a1220, #16080e); }
@@ -652,11 +677,76 @@ footer {
     50% { opacity: 0.9; transform: scale(1.15); }
 }
 
+.admin-cards.wrap { width: min(1600px, calc(100% - 24px)); }
+.admin-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 0 0 12px; }
+.edit-mark { color: #ffe08a; }
+.lock-mark { color: #ff6b6b; }
+.admin-balance td { padding: 0; }
+.admin-row {
+    display: grid;
+    gap: 10px;
+    padding: 12px 8px 16px;
+    border-bottom: 1px solid var(--line);
+}
+.admin-card-head {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 12px;
+}
+.admin-art { display: grid; gap: 8px; align-content: start; }
+.admin-art img {
+    width: 120px;
+    height: 168px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    image-rendering: auto;
+}
+.admin-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.admin-edit-grid .admin-wide,
+.admin-skills .admin-wide { grid-column: 1 / -1; }
+.admin-cards label.edit-mark,
+.admin-cards .edit-mark input,
+.admin-cards .edit-mark select,
+.admin-cards .edit-mark textarea,
+.admin-cards input,
+.admin-cards select,
+.admin-cards textarea {
+    color: #ffe08a;
+}
+.admin-cards input,
+.admin-cards select,
+.admin-cards textarea {
+    background: rgba(224, 184, 70, 0.12);
+    border: 1px solid #e0b86a;
+}
+.admin-cards .lock-mark,
+.admin-cards p.lock-mark { color: #ff6b6b; }
+.admin-skills {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+.admin-skills article {
+    display: grid;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.admin-skills h3 { margin: 0; font-size: 0.95rem; }
+.admin-row-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+
 @media (max-width: 860px) {
     .hero-banner { grid-template-columns: 1fr; min-height: auto; }
     .hero-art { min-height: 300px; justify-content: center; }
     .hero-char { height: 300px; }
     .hero-char.left { margin-right: -20px; }
+    .admin-card-head, .admin-edit-grid, .admin-skills { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -665,7 +755,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .scene-castle, .scene-dungeon, .mist, .spark, .hero-char, .plan, .rarity-LEGENDARY {
+    .scene-castle, .scene-dungeon, .mist, .spark, .hero-char, .plan, .rarity-LEGENDARY, .rarity-ANCIENT, .rarity-DIVINE, .rarity-ABSOLUTE {
         animation: none;
         transition: none;
     }

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="face (card)">
+    <span class="card-face-art">
+        <img th:if="${card.imageUrl != null}" th:src="${card.imageUrl}" th:alt="${card.name}">
+        <span class="card-badge card-level" th:text="${card.stars} + '★'">1★</span>
+        <span class="card-badge card-race" th:if="${card.raceCode != null}" th:title="${card.raceName}">
+            <img th:src="@{'/img/races/' + ${#strings.toLowerCase(card.raceCode)} + '.svg'}" th:alt="${card.raceName}">
+        </span>
+        <span class="card-badge card-vitals">
+            <span th:text="'HP ' + ${card.durability}">HP</span>
+            <span th:text="'Мана ' + ${card.startMana}">Мана</span>
+        </span>
+    </span>
+    <span class="card-face-caption">
+        <strong class="card-face-name" th:text="${card.name}">Имя</strong>
+        <span class="card-face-skills">
+            <span class="eyebrow" th:text="${card.raceName} + ' · ' + ${card.className} + ' · ' + ${card.rarityLabel} + (${card.mainHero} ? ' · герой' : '')">Раса</span>
+            <span th:each="skill : ${card.skills}" th:class="${skill.open} ? 'skill-open' : 'skill-locked'">
+                <span th:text="${skill.slot} + '. ' + (${skill.name.contains(': ')} ? ${skill.name.substring(skill.name.indexOf(': ') + 2)} : ${skill.name})">Навык</span>
+                <span th:if="${skill.open}" th:text="' · ' + ${skill.brief}"></span>
+                <span th:unless="${skill.open}" th:text="' · откроется на ' + ${skill.slot} + '★'"></span>
+            </span>
+            <span class="skill-open" th:each="skill : ${card.heroSkills}">
+                <span th:text="${skill.slot > 0} ? 'Герой. ' + ${skill.name} : ${skill.name}">Герой</span>
+                <span th:text="' · ' + ${skill.brief}"></span>
+            </span>
+        </span>
+    </span>
+</th:block>
+</body>
+</html>

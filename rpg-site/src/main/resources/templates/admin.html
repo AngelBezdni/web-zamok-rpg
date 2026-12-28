@@ -158,7 +158,11 @@
     </section>
 
     <section class="card">
-        <p><a class="button" th:href="@{/admin/cards}">Карты «Этого жестокого мира»</a></p>
+        <p class="hero-actions">
+            <a class="button" th:href="@{/admin/cards}">Карты «Этого жестокого мира»</a>
+            <a class="button secondary" th:href="@{/admin/player-cards}">Карты игроков</a>
+            <a class="button secondary" th:href="@{/admin/card-orders}">Заявки на карты</a>
+        </p>
         <h2>Цены тарифов</h2>
         <p class="muted">Администратор задаёт цену для дня, месяца, года, пакетов ходов и разового доступа к карточной игре.</p>
         <div class="grid">

@@ -2,9 +2,12 @@ package ru.mvp.rpgsite.cards;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.mvp.rpgsite.common.BusinessException;
@@ -24,6 +27,9 @@ public class CardGameService {
     private final PlayerCardRatingRepository ratings;
     private final PlayerHeroRepository heroes;
     private final CardImageStorage images;
+    private final StarterDraftRepository drafts;
+    private final CardRaceMatchupRepository matchups;
+    private final Random random = new Random();
 
     public CardGameService(
             UserAccountRepository users,
@@ -35,7 +41,9 @@ public class CardGameService {
             PlayerDeckCardRepository deckCards,
             PlayerCardRatingRepository ratings,
             PlayerHeroRepository heroes,
-            CardImageStorage images
+            CardImageStorage images,
+            StarterDraftRepository drafts,
+            CardRaceMatchupRepository matchups
     ) {
         this.users = users;
         this.races = races;
@@ -47,6 +55,8 @@ public class CardGameService {
         this.ratings = ratings;
         this.heroes = heroes;
         this.images = images;
+        this.drafts = drafts;
+        this.matchups = matchups;
     }
 
     @Transactional(readOnly = true)
@@ -88,12 +98,14 @@ public class CardGameService {
     }
 
     @Transactional
-    public PlayerHero upgradeHero(UserAccount user, String branch) {
-        if (!List.of("BLADE", "WARD", "WILL").contains(branch)) {
-            throw new BusinessException("Выберите ветку: клинок, оберег или воля.");
+    public PlayerHero upgradeHero(UserAccount user, Long playerCardId, String branch) {
+        if (!HeroTree.BRANCHES.contains(branch)) {
+            throw new BusinessException("Выберите ветку дерева героя.");
         }
+        PlayerCard playerCard = playerCards.findByIdAndUserId(playerCardId, user.getId())
+                .orElseThrow(() -> new BusinessException("Карта не найдена."));
         PlayerHero hero = ensureHero(user.getId());
-        int rank = HeroTree.rankOf(hero, branch);
+        int rank = HeroTree.rankOf(playerCard, branch);
         if (rank >= HeroTree.MAX_RANK) {
             throw new BusinessException("Эта ветка уже прокачана до конца.");
         }
@@ -102,8 +114,67 @@ public class CardGameService {
             throw new BusinessException("Не хватает очков героя. Нужно " + cost + ".");
         }
         hero.setSkillPoints(hero.getSkillPoints() - cost);
-        HeroTree.setRank(hero, branch, rank + 1);
+        HeroTree.setRank(playerCard, branch, rank + 1);
+        playerCards.save(playerCard);
         return heroes.save(hero);
+    }
+
+    @Transactional(readOnly = true)
+    public Long mainHeroCardId(Long userId) {
+        return deckCards.findByUserIdOrderBySlotAsc(userId).stream()
+                .findFirst()
+                .map(PlayerDeckCard::getPlayerCardId)
+                .orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public HeroTreeView heroTree(Long userId, Long playerCardId) {
+        PlayerCard playerCard = playerCards.findByIdAndUserId(playerCardId, userId)
+                .orElseThrow(() -> new BusinessException("Карта не найдена."));
+        CardCatalog card = catalog.findById(playerCard.getCatalogId())
+                .orElseThrow(() -> new BusinessException("Карта каталога не найдена."));
+        PlayerHero hero = heroes.findById(userId).orElse(null);
+        HeroTree.Tree tree = HeroTree.tree(card.getCode());
+        List<HeroBranchView> branches = new ArrayList<>();
+        for (HeroTree.Branch branch : tree.branches()) {
+            int rank = HeroTree.rankOf(playerCard, branch.code());
+            int nextCost = rank >= HeroTree.MAX_RANK ? 0 : HeroTree.upgradeCost(rank);
+            List<HeroNodeView> nodes = new ArrayList<>();
+            for (HeroTree.Node node : branch.nodes()) {
+                nodes.add(new HeroNodeView(
+                        node.rank(),
+                        node.title(),
+                        node.text(),
+                        rank >= node.rank(),
+                        rank + 1 == node.rank()
+                ));
+            }
+            branches.add(new HeroBranchView(branch.code(), branch.name(), rank, nextCost, nodes));
+        }
+        return new HeroTreeView(
+                card.getName(),
+                isMainHero(playerCard),
+                hero == null ? 0 : hero.getSkillPoints(),
+                branches
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<SkillLine> previewHeroSkills(Long userId, Long playerCardId) {
+        PlayerCard playerCard = playerCards.findByIdAndUserId(playerCardId, userId)
+                .orElseThrow(() -> new BusinessException("Карта не найдена."));
+        CardView view = view(playerCard);
+        CardCatalog card = catalog.findById(playerCard.getCatalogId())
+                .orElseThrow(() -> new BusinessException("Карта каталога не найдена."));
+        return heroSkills(
+                playerCard,
+                card.getCode(),
+                view.strength(),
+                view.intellect(),
+                view.damage(),
+                matchupRaces(card.getRaceCode(), 1.25),
+                matchupRaces(card.getRaceCode(), 0.80)
+        );
     }
 
     @Transactional
@@ -123,27 +194,138 @@ public class CardGameService {
         return !playerCards.findByUserIdOrderByRatingDesc(userId).isEmpty();
     }
 
+    public static final int STARTER_OFFER = 20;
+
     @Transactional
-    public void grantStarter(UserAccount user, String raceCode) {
+    public List<DraftCard> starterOffer(UserAccount user) {
         if (!hasAccess(user)) {
             throw new BusinessException("Сначала купите доступ к «Этому жестокому миру».");
         }
         if (hasCollection(user.getId())) {
-            throw new BusinessException("Стартовая колода уже выдана.");
+            throw new BusinessException("Стартовые карты уже выбраны.");
         }
-        CardRace race = races.findById(raceCode)
-                .orElseThrow(() -> new BusinessException("Раса не найдена."));
-        List<CardCatalog> starter = catalog.findByRaceCodeAndActiveTrueOrderByNameAsc(race.getCode());
-        if (starter.size() < 8) {
-            throw new BusinessException("Для этой расы ещё нет 8 карт.");
+        StarterDraft draft = drafts.findById(user.getId()).orElseGet(() -> createDraft(user.getId()));
+        List<Long> opened = parseIds(draft.getOpenedIds());
+        List<DraftCard> offer = new ArrayList<>();
+        int slot = 0;
+        for (Long catalogId : parseIds(draft.getCatalogIds())) {
+            CardCatalog card = catalog.findById(catalogId).orElse(null);
+            if (card == null) {
+                continue;
+            }
+            boolean revealed = opened.contains(card.getId());
+            String imageUrl = revealed ? images.displayUrl(card.getImageFile()) : null;
+            offer.add(new DraftCard(
+                    slot++,
+                    revealed ? card.getId() : null,
+                    revealed ? card.getName() : null,
+                    revealed ? card.getRaceCode() : null,
+                    revealed ? CardRules.raceName(card.getRaceCode()) : null,
+                    revealed ? CardRules.classLabel(card.getClassCode()) : null,
+                    revealed ? card.getRarity() : null,
+                    revealed ? CardRules.rarityLabel(card.getRarity()) : null,
+                    imageUrl,
+                    revealed
+            ));
         }
+        if (offer.size() < CardRules.DECK_SIZE) {
+            throw new BusinessException("В пуле выпадения меньше 5 карт. Включите карты в админке.");
+        }
+        return offer;
+    }
+
+    @Transactional
+    public boolean openStarterCard(UserAccount user, int slot) {
+        if (!hasAccess(user)) {
+            throw new BusinessException("Сначала купите доступ к «Этому жестокому миру».");
+        }
+        if (hasCollection(user.getId())) {
+            throw new BusinessException("Стартовые карты уже выбраны.");
+        }
+        StarterDraft draft = drafts.findById(user.getId())
+                .orElseThrow(() -> new BusinessException("Сначала откройте колоду и получите 20 закрытых карт."));
+        List<Long> offered = parseIds(draft.getCatalogIds());
+        if (slot < 0 || slot >= offered.size()) {
+            throw new BusinessException("Такой закрытой карты нет.");
+        }
+        List<Long> opened = parseIds(draft.getOpenedIds());
+        Long catalogId = offered.get(slot);
+        if (opened.contains(catalogId)) {
+            return false;
+        }
+        if (opened.size() >= CardRules.DECK_SIZE) {
+            throw new BusinessException("Можно открыть только 5 карт. Эти пять вы забираете.");
+        }
+        opened.add(catalogId);
+        draft.setOpenedIds(opened.stream().map(String::valueOf).reduce((a, b) -> a + "," + b).orElse(""));
+        drafts.save(draft);
+        if (opened.size() == CardRules.DECK_SIZE) {
+            pickStarter(user, opened);
+            return true;
+        }
+        return false;
+    }
+
+    @Transactional
+    public void pickStarter(UserAccount user, List<Long> catalogIds) {
+        if (!hasAccess(user)) {
+            throw new BusinessException("Сначала купите доступ к «Этому жестокому миру».");
+        }
+        if (hasCollection(user.getId())) {
+            throw new BusinessException("Стартовые карты уже выбраны.");
+        }
+        if (catalogIds == null || catalogIds.size() != CardRules.DECK_SIZE) {
+            throw new BusinessException("Выберите ровно 5 карт.");
+        }
+        StarterDraft draft = drafts.findById(user.getId())
+                .orElseThrow(() -> new BusinessException("Сначала откройте колоду и получите 20 закрытых карт."));
+        List<Long> offered = parseIds(draft.getCatalogIds());
+        Map<Long, Boolean> unique = new LinkedHashMap<>();
+        List<Long> ownedIds = new ArrayList<>();
         ensureRating(user.getId());
-        List<Long> ids = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            ids.add(grantCard(user.getId(), starter.get(i)).getId());
+        for (Long catalogId : catalogIds) {
+            if (catalogId == null || unique.put(catalogId, Boolean.TRUE) != null) {
+                throw new BusinessException("Карты в стартовом выборе не должны повторяться.");
+            }
+            if (!offered.contains(catalogId)) {
+                throw new BusinessException("Можно взять только карты из своего стартового набора.");
+            }
+            CardCatalog card = catalog.findById(catalogId)
+                    .orElseThrow(() -> new BusinessException("Карта не найдена."));
+            ownedIds.add(grantCard(user.getId(), card).getId());
         }
-        saveDeck(user, ids.subList(0, CardRules.DECK_SIZE));
+        saveDeck(user, ownedIds);
         ensureHero(user.getId());
+        drafts.delete(draft);
+    }
+
+    private StarterDraft createDraft(Long userId) {
+        List<CardCatalog> pool = new ArrayList<>(catalog.findByActiveTrueAndDropEnabledTrue());
+        if (pool.size() < STARTER_OFFER) {
+            throw new BusinessException("Для старта нужно не меньше 20 карт с галочкой выпадения.");
+        }
+        Collections.shuffle(pool, random);
+        StarterDraft draft = new StarterDraft();
+        draft.setUserId(userId);
+        draft.setCatalogIds(pool.subList(0, STARTER_OFFER).stream()
+                .map(card -> String.valueOf(card.getId()))
+                .reduce((a, b) -> a + "," + b)
+                .orElse(""));
+        draft.setOpenedIds("");
+        return drafts.save(draft);
+    }
+
+    private List<Long> parseIds(String raw) {
+        List<Long> ids = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return ids;
+        }
+        for (String part : raw.split(",")) {
+            if (!part.isBlank()) {
+                ids.add(Long.parseLong(part.trim()));
+            }
+        }
+        return ids;
     }
 
     @Transactional
@@ -160,6 +342,36 @@ public class CardGameService {
         }
         refreshCardRating(owned, card);
         return playerCards.save(owned);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean ownsCatalog(Long userId, Long catalogId) {
+        return playerCards.findByUserIdAndCatalogId(userId, catalogId).isPresent();
+    }
+
+    @Transactional
+    public PlayerCard addBattleExperience(Long playerCardId, int amount) {
+        PlayerCard playerCard = playerCards.findById(playerCardId)
+                .orElseThrow(() -> new BusinessException("Карта не найдена."));
+        playerCard.setWins(playerCard.getWins() + 1);
+        addExperience(playerCard, amount);
+        return playerCard;
+    }
+
+    @Transactional
+    public void convertCopy(UserAccount user, Long playerCardId) {
+        PlayerCard playerCard = playerCards.findByIdAndUserId(playerCardId, user.getId())
+                .orElseThrow(() -> new BusinessException("Карта не найдена."));
+        convertOwnedCopy(playerCard);
+    }
+
+    @Transactional
+    public void convertOwnedCopy(PlayerCard playerCard) {
+        if (playerCard.getCopies() < 2) {
+            throw new BusinessException("Преобразовать в опыт можно только лишнюю копию.");
+        }
+        playerCard.setCopies(playerCard.getCopies() - 1);
+        addExperience(playerCard, CardRules.DUPLICATE_XP);
     }
 
     @Transactional(readOnly = true)
@@ -215,6 +427,22 @@ public class CardGameService {
         playerCards.save(playerCard);
     }
 
+    private void addExperience(PlayerCard playerCard, int amount) {
+        playerCard.setExperience(playerCard.getExperience() + Math.max(0, amount));
+        while (playerCard.getStars() < 5) {
+            int needed = CardRules.xpToNext(playerCard.getStars());
+            if (needed < 0 || playerCard.getExperience() < needed) {
+                break;
+            }
+            playerCard.setExperience(playerCard.getExperience() - needed);
+            playerCard.setStars(playerCard.getStars() + 1);
+        }
+        CardCatalog card = catalog.findById(playerCard.getCatalogId())
+                .orElseThrow(() -> new BusinessException("Карта каталога не найдена."));
+        refreshCardRating(playerCard, card);
+        playerCards.save(playerCard);
+    }
+
     @Transactional(readOnly = true)
     public List<CardView> deck(Long userId) {
         List<CardView> views = new ArrayList<>();
@@ -230,6 +458,10 @@ public class CardGameService {
     @Transactional(readOnly = true)
     public boolean hasSavedDeck(Long userId) {
         return deckCards.findByUserIdOrderBySlotAsc(userId).size() == CardRules.DECK_SIZE;
+    }
+
+    public boolean hasHeroDeck(Long userId) {
+        return hasSavedDeck(userId);
     }
 
     @Transactional
@@ -273,34 +505,64 @@ public class CardGameService {
         CardCatalog card = catalog.findById(playerCard.getCatalogId())
                 .orElseThrow(() -> new BusinessException("Карта каталога не найдена."));
         CardRace race = races.findById(card.getRaceCode()).orElse(null);
+        CardRules.CardClass cardClass = CardRules.cardClass(card.getClassCode());
         int stars = playerCard.getStars();
         int[] bonus = starBonus(stars);
+        int strength = card.getStrength() + bonus[0] + cardClass.strength();
+        int intellect = card.getIntellect() + bonus[1] + cardClass.intellect();
+        int damage = card.getDamage() + bonus[2] + cardClass.damage();
+        int durability = card.getDurability() + bonus[3] + cardClass.hp();
+        int startMana = Math.min(CardRules.MAX_MANA, CardRules.START_MANA + cardClass.mana());
+        int accuracy = CardRules.accuracy(intellect, cardClass.accuracy(), cardClass.speed());
+        boolean mainHero = isMainHero(playerCard);
+        List<String> preyRaces = matchupRaces(card.getRaceCode(), 1.25);
+        List<String> toughRaces = matchupRaces(card.getRaceCode(), 0.80);
+        List<SkillLine> heroSkillLines = mainHero
+                ? heroSkills(playerCard, card.getCode(), strength, intellect, damage, preyRaces, toughRaces)
+                : List.of();
         List<SkillLine> skillLines = new ArrayList<>();
         for (CardSkill skill : skills.findByCatalogIdOrderBySlotAsc(card.getId())) {
             boolean open = skill.getSlot() <= CardRules.openSkills(stars);
             int power = open ? CardRules.skillPower(skill.getPower(), stars) : skill.getPower();
+            String effectKind = skill.getEffectKind() == null || skill.getEffectKind().isBlank()
+                    ? CardRules.effectKind(skill.getSkillType(), skill.getSlot())
+                    : skill.getEffectKind();
+            int manaCost = skill.getManaCost() > 0 ? skill.getManaCost() : CardRules.manaCost(skill.getSlot(), skill.getSkillType());
             skillLines.add(new SkillLine(
                     skill.getSlot(),
                     skill.getName(),
                     skill.getSkillType(),
+                    effectKind,
                     power,
                     skill.getDurationTurns(),
+                    manaCost,
                     skill.getDescription(),
                     CardRules.skillEffect(
                             skill.getSkillType(),
-                            skill.getSlot(),
+                            effectKind,
                             power,
                             skill.getDurationTurns(),
-                            card.getStrength() + bonus[0],
-                            card.getIntellect() + bonus[1],
-                            card.getDamage() + bonus[2]
+                            strength,
+                            intellect,
+                            damage,
+                            manaCost,
+                            preyRaces,
+                            toughRaces
+                    ),
+                    CardRules.skillBrief(
+                            skill.getSkillType(),
+                            effectKind,
+                            power,
+                            skill.getDurationTurns(),
+                            strength,
+                            intellect,
+                            damage,
+                            manaCost
                     ),
                     open
             ));
         }
-        String imageUrl = card.getImageFile() != null && images.exists(card.getImageFile())
-                ? "/cards/images/" + card.getImageFile()
-                : null;
+        String imageUrl = images.displayUrl(card.getImageFile());
         return new CardView(
                 playerCard.getId(),
                 card.getId(),
@@ -308,23 +570,33 @@ public class CardGameService {
                 card.getName(),
                 card.getRaceCode(),
                 race == null ? card.getRaceCode() : race.getName(),
+                cardClass.code(),
+                cardClass.label(),
+                CardRules.classBonusText(cardClass.code()),
                 card.getDescription(),
                 card.getRarity(),
                 CardRules.rarityLabel(card.getRarity()),
-                card.getStrength() + bonus[0],
-                card.getIntellect() + bonus[1],
-                card.getDamage() + bonus[2],
-                card.getDurability() + bonus[3],
-                CardRules.accuracy(card.getIntellect() + bonus[1]),
-                CardRules.missChance(card.getIntellect() + bonus[1]),
+                strength,
+                intellect,
+                damage,
+                durability,
+                startMana,
+                accuracy,
+                100 - accuracy,
+                cardClass.speed(),
+                cardClass.endurance(),
                 playerCard.getStars(),
                 playerCard.getCopies(),
                 playerCard.getWins(),
+                playerCard.getExperience(),
+                CardRules.xpToNext(playerCard.getStars()),
                 playerCard.getRating(),
                 card.getImagePrompt(),
                 card.getImageFile(),
                 imageUrl,
                 skillLines,
+                mainHero,
+                heroSkillLines,
                 CardRules.mergeCost(playerCard.getStars()),
                 CardRules.winsNeeded(playerCard.getStars()),
                 CardRules.copiesWord(Math.max(0, CardRules.mergeCost(playerCard.getStars()))),
@@ -333,7 +605,8 @@ public class CardGameService {
                 CardRules.mergeCost(playerCard.getStars()) > 0
                         && playerCard.getCopies() >= CardRules.mergeCost(playerCard.getStars()),
                 CardRules.winsNeeded(playerCard.getStars()) > 0
-                        && playerCard.getWins() >= CardRules.winsNeeded(playerCard.getStars())
+                        && playerCard.getWins() >= CardRules.winsNeeded(playerCard.getStars()),
+                playerCard.getCopies() > 1
         );
     }
 
@@ -347,14 +620,103 @@ public class CardGameService {
 
     private void refreshCardRating(PlayerCard playerCard, CardCatalog card) {
         int[] bonus = starBonus(playerCard.getStars());
+        CardRules.CardClass cardClass = CardRules.cardClass(card.getClassCode());
         playerCard.setRating(CardRules.cardRating(
-                card.getStrength() + bonus[0],
-                card.getIntellect() + bonus[1],
-                card.getDamage() + bonus[2],
-                card.getDurability() + bonus[3],
+                card.getStrength() + bonus[0] + cardClass.strength(),
+                card.getIntellect() + bonus[1] + cardClass.intellect(),
+                card.getDamage() + bonus[2] + cardClass.damage(),
+                card.getDurability() + bonus[3] + cardClass.hp(),
                 playerCard.getStars(),
                 playerCard.getWins()
         ));
+    }
+
+    private List<String> matchupRaces(String attacker, double multiplier) {
+        List<String> races = new ArrayList<>();
+        for (CardRaceMatchup row : matchups.findByAttackerCode(attacker)) {
+            if (row.getMultiplier() != null && Math.abs(row.getMultiplier().doubleValue() - multiplier) < 0.001) {
+                races.add(row.getDefenderCode());
+            }
+        }
+        races.sort(Comparator.comparingInt(CardRules::raceOrder));
+        return races;
+    }
+
+    private boolean isMainHero(PlayerCard playerCard) {
+        return deckCards.findByUserIdOrderBySlotAsc(playerCard.getUserId()).stream()
+                .findFirst()
+                .map(slot -> playerCard.getId().equals(slot.getPlayerCardId()))
+                .orElse(false);
+    }
+
+    private List<SkillLine> heroSkills(
+            PlayerCard playerCard,
+            String heroCode,
+            int strength,
+            int intellect,
+            int damage,
+            List<String> preyRaces,
+            List<String> toughRaces
+    ) {
+        List<SkillLine> lines = new ArrayList<>();
+        for (String branch : HeroTree.BRANCHES) {
+            int rank = HeroTree.rankOf(playerCard, branch);
+            HeroTree.SkillSpec skill = HeroTree.activeSkill(heroCode, branch, rank);
+            if (skill != null) {
+                lines.add(heroSkill(
+                        HeroTree.slotOf(branch),
+                        skill.name(),
+                        skill.skillType(),
+                        skill.effectKind(),
+                        skill.power(),
+                        skill.duration(),
+                        skill.manaCost(),
+                        strength,
+                        intellect,
+                        damage,
+                        preyRaces,
+                        toughRaces
+                ));
+            }
+            String passive = HeroTree.passiveText(heroCode, branch, rank);
+            if (passive != null) {
+                lines.add(heroPassive(passive));
+            }
+        }
+        return lines;
+    }
+
+    private SkillLine heroSkill(
+            int slot,
+            String name,
+            String skillType,
+            String effectKind,
+            int power,
+            int durationTurns,
+            int manaCost,
+            int strength,
+            int intellect,
+            int damage,
+            List<String> preyRaces,
+            List<String> toughRaces
+    ) {
+        return new SkillLine(
+                slot,
+                name,
+                skillType,
+                effectKind,
+                power,
+                durationTurns,
+                manaCost,
+                name,
+                CardRules.skillEffect(skillType, effectKind, power, durationTurns, strength, intellect, damage, manaCost, preyRaces, toughRaces),
+                CardRules.skillBrief(skillType, effectKind, power, durationTurns, strength, intellect, damage, manaCost),
+                true
+        );
+    }
+
+    private SkillLine heroPassive(String text) {
+        return new SkillLine(0, "Бонус героя", "PASSIVE", "PASSIVE", 0, 0, 0, text, text, text, true);
     }
 
     private static int[] starBonus(int stars) {
@@ -362,15 +724,58 @@ public class CardGameService {
         return new int[] {extra, extra, extra, extra * 2};
     }
 
+    public record HeroTreeView(
+            String heroName,
+            boolean active,
+            int skillPoints,
+            List<HeroBranchView> branches
+    ) {
+    }
+
+    public record HeroBranchView(
+            String code,
+            String name,
+            int rank,
+            int nextCost,
+            List<HeroNodeView> nodes
+    ) {
+    }
+
+    public record HeroNodeView(
+            int rank,
+            String title,
+            String text,
+            boolean open,
+            boolean next
+    ) {
+    }
+
     public record SkillLine(
             int slot,
             String name,
             String skillType,
+            String effectKind,
             int power,
             int durationTurns,
+            int manaCost,
             String description,
             String effect,
+            String brief,
             boolean open
+    ) {
+    }
+
+    public record DraftCard(
+            int slot,
+            Long catalogId,
+            String name,
+            String raceCode,
+            String raceName,
+            String className,
+            String rarity,
+            String rarityLabel,
+            String imageUrl,
+            boolean opened
     ) {
     }
 
@@ -381,6 +786,9 @@ public class CardGameService {
             String name,
             String raceCode,
             String raceName,
+            String classCode,
+            String className,
+            String classBonus,
             String description,
             String rarity,
             String rarityLabel,
@@ -388,23 +796,31 @@ public class CardGameService {
             int intellect,
             int damage,
             int durability,
+            int startMana,
             int accuracy,
             int missChance,
+            int speed,
+            int endurance,
             int stars,
             int copies,
             int wins,
+            int experience,
+            int xpToNext,
             int rating,
             String imagePrompt,
             String imageFile,
             String imageUrl,
             List<SkillLine> skills,
+            boolean mainHero,
+            List<SkillLine> heroSkills,
             int mergeCost,
             int winsNeeded,
             String mergeCostText,
             String winsNeededText,
             int openSkills,
             boolean canMerge,
-            boolean canTrain
+            boolean canTrain,
+            boolean canConvert
     ) {
     }
 }

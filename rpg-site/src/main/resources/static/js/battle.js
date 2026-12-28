@@ -12,15 +12,22 @@ let state = {
     myHero: boot.myHero,
     enemyHero: boot.enemyHero,
     log: boot.log || [],
-    chat: boot.chat || [],
-    reward: boot.reward || null
+    drop: boot.drop || null,
+    practice: !!boot.practice
 };
+
+let dropOpened = false;
 
 let actorSlot = null;
 let action = null;
 let skillSlot = null;
+let spellIndex = null;
 let lastLogSize = state.log.length;
 let tickHandle = null;
+let knownHp = null;
+let lastBoardKey = '';
+let hoverSide = null;
+let hoverSlot = null;
 
 function headers() {
     return { [csrfHeader]: csrf };
@@ -59,6 +66,34 @@ function turnsWord(turns) {
     return turns + ' ходов';
 }
 
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[ch]));
+}
+
+function rarityLabel(rarity) {
+    const labels = {
+        RARE: 'Редкая',
+        FINE: 'Отличная',
+        SELECT: 'Избранная',
+        ELITE: 'Элитная',
+        EPIC: 'Эпическая',
+        UNIQUE: 'Уникальная',
+        MYTHIC: 'Мифическая',
+        RELIC: 'Реликтовая',
+        LEGENDARY: 'Легендарная',
+        ANCIENT: 'Древняя',
+        DIVINE: 'Божественная',
+        ABSOLUTE: 'Абсолютная'
+    };
+    return labels[rarity] || rarity || '';
+}
+
 function formatTime(ms) {
     const total = Math.max(0, Math.ceil(ms / 1000));
     const minutes = String(Math.floor(total / 60)).padStart(2, '0');
@@ -74,6 +109,36 @@ function paintIdentity(node, card) {
     if (card && card.rarity) node.classList.add('rarity-' + card.rarity);
 }
 
+function renderLogins() {
+    const mine = (state.me && state.me.username) || '';
+    const foe = (state.enemy && state.enemy.username) || '';
+    const line = document.getElementById('battleLogins');
+    const myLogin = document.getElementById('myLogin');
+    const enemyLogin = document.getElementById('enemyLogin');
+    if (line) line.textContent = mine + ' против ' + foe;
+    if (myLogin) myLogin.textContent = mine;
+    if (enemyLogin) enemyLogin.textContent = foe;
+}
+
+function raceBadge(card) {
+    if (!card || !card.raceCode) return '';
+    const code = String(card.raceCode).toLowerCase();
+    return '<span class="card-badge card-race" title="' + escapeHtml(card.raceName || '') + '">'
+        + '<img src="/img/races/' + escapeHtml(code) + '.svg" alt=""></span>';
+}
+
+function hitsHarder(attacker, defender) {
+    if (!attacker || !defender || !defender.raceCode) return false;
+    return (attacker.preyRaces || []).includes(defender.raceCode);
+}
+
+function portraitUrl(card) {
+    if (!card) return '';
+    if (card.hp <= 0) return card.deadImageUrl || '';
+    if (card.maxHp > 0 && card.hp * 2 <= card.maxHp) return card.woundedImageUrl || card.imageUrl || '';
+    return card.imageUrl || '';
+}
+
 function renderHero(node, hero, fallback) {
     if (!hero) {
         node.querySelector('h2').textContent = fallback;
@@ -82,17 +147,18 @@ function renderHero(node, hero, fallback) {
     paintIdentity(node, hero);
     node.querySelector('h2').textContent = hero.name;
     const muted = node.querySelector('.muted');
-    if (muted) muted.textContent = (hero.raceName || '') + (hero.rarity ? ' · ' + hero.rarity : '');
+    if (muted) muted.textContent = (hero.raceName || '') + (hero.className ? ' · ' + hero.className : '') + (hero.rarity ? ' · ' + rarityLabel(hero.rarity) : '');
     const hp = node.querySelector('p.hp');
     if (hp) hp.textContent = 'Стойкость ' + hero.hp + ' / ' + hero.maxHp;
     let art = node.querySelector('.portrait-art');
-    if (hero.imageUrl) {
+    const heroArt = portraitUrl(hero);
+    if (heroArt) {
         if (!art) {
             art = document.createElement('img');
             art.className = 'portrait-art';
             node.insertBefore(art, node.querySelector('h2'));
         }
-        art.src = hero.imageUrl;
+        art.src = heroArt;
         art.alt = hero.name;
         art.hidden = false;
     } else if (art) {
@@ -108,88 +174,333 @@ function fighterButton(card, side, slot) {
         + (card.rarity ? ' rarity-' + card.rarity : '');
     button.dataset.side = side;
     button.dataset.slot = String(slot);
+    button.dataset.cardId = String(card.playerCardId);
+    button.dataset.hp = String(card.hp);
     if (card.hp <= 0) button.classList.add('dead');
+    const artUrl = portraitUrl(card);
+    if (card.hp <= 0 && card.deadImageUrl) button.dataset.deadArt = '1';
+    button.setAttribute('aria-label', card.hp <= 0
+        ? card.name + ' пала'
+        : card.name + ' · HP ' + card.hp + '/' + card.maxHp + ' · мана ' + (card.mana || 0) + '/' + (card.maxMana || 10));
+    const image = artUrl
+        ? '<img src="' + escapeHtml(artUrl) + '" alt="' + escapeHtml(card.name) + '">'
+        : '';
+    button.innerHTML = '<span class="card-flip"><span class="card-front"><span class="card-face-art">' + image
+        + '<span class="card-badge card-level">' + escapeHtml((card.stars || 1) + '★') + '</span>'
+        + raceBadge(card)
+        + '<span class="card-badge card-vitals"><span>HP ' + escapeHtml(card.hp + '/' + card.maxHp)
+        + '</span><span>Мана ' + escapeHtml((card.mana || 0) + '/' + (card.maxMana || 10)) + '</span></span></span>'
+        + '<span class="card-face-caption"><strong class="card-face-name">' + escapeHtml(card.name) + '</strong></span></span>'
+        + '<span class="card-back" aria-hidden="true"><span class="card-back-mark">Пала</span></span></span>';
+    button.addEventListener('click', () => onFighterClick(button));
+    button.addEventListener('mouseenter', () => {
+        hoverSide = side;
+        hoverSlot = slot;
+        drawMatchupArrows();
+        renderSkillWidget();
+    });
+    button.addEventListener('mouseleave', () => {
+        if (hoverSide === side && hoverSlot === slot) {
+            hoverSide = null;
+            hoverSlot = null;
+            drawMatchupArrows();
+            renderSkillWidget();
+        }
+    });
+    return button;
+}
+
+function fitBattleCards() {
+    const table = document.getElementById('pokerTable');
+    const row = document.getElementById('enemyBoard') || document.getElementById('allyBoard');
+    if (!table || !row) return;
+    const ratio = 5 / 7;
+    const gap = 8;
+    const count = Math.max(row.children.length, 1);
+    const rowH = row.clientHeight > 40 ? row.clientHeight : 96;
+    const rowW = row.clientWidth > 80 ? row.clientWidth : 180;
+    let cardH = rowH;
+    let cardW = cardH * ratio;
+    const maxW = (rowW - gap * (count - 1)) / count;
+    if (cardW > maxW) {
+        cardW = maxW;
+        cardH = cardW / ratio;
+    }
+    if (cardH > rowH) {
+        cardH = rowH;
+        cardW = cardH * ratio;
+    }
+    table.style.setProperty('--battle-card-w', Math.floor(cardW) + 'px');
+    table.style.setProperty('--battle-card-h', Math.floor(cardH) + 'px');
+    drawMatchupArrows();
+}
+
+function inspectCard() {
+    if (hoverSide != null && hoverSlot != null) {
+        const side = hoverSide === 'ALLY' ? state.me : state.enemy;
+        const card = tableCards(side)[hoverSlot];
+        if (card) return card;
+    }
+    if (actorSlot != null) {
+        const card = tableCards(state.me)[actorSlot];
+        if (card) return card;
+    }
+    return null;
+}
+
+function skillTitle(name) {
+    const text = String(name || '');
+    const cut = text.indexOf(': ');
+    return cut >= 0 ? text.slice(cut + 2) : text;
+}
+
+function renderSkillWidget() {
+    const empty = document.getElementById('skillWidgetEmpty');
+    const body = document.getElementById('skillWidgetBody');
+    if (!empty || !body) return;
+    const card = inspectCard();
+    if (!card) {
+        empty.hidden = false;
+        body.hidden = true;
+        body.innerHTML = '';
+        return;
+    }
+    const skills = (card.skills || []).map(skill => {
+        const hero = (skill.slot || 0) >= 6;
+        return '<li><strong>' + escapeHtml((hero ? 'Герой. ' : '') + skillTitle(skill.name)) + '</strong>'
+            + '<span>' + escapeHtml(skill.effect || skill.description || '') + '</span></li>';
+    }).join('');
     const curses = (card.curses || []).map(curse => {
         const effect = curse.kind === 'DOT'
             ? 'Тлен −' + curse.power + ' · ' + turnsWord(curse.turnsLeft)
             : 'Ослабление −' + curse.power + ' · ' + turnsWord(curse.turnsLeft);
-        return '<span class="curse">' + effect + '</span>';
+        return '<li class="curse"><strong>' + escapeHtml(effect) + '</strong></li>';
     }).join('');
-    if (card.imageUrl) {
-        const art = document.createElement('img');
-        art.src = card.imageUrl;
-        art.alt = card.name;
-        button.appendChild(art);
-    }
-    button.insertAdjacentHTML('beforeend', '<strong>' + card.name + '</strong>'
-        + '<span>' + card.raceName + (card.rarity ? ' · ' + card.rarity : '') + '</span>'
-        + '<span>HP ' + card.hp + '/' + card.maxHp + ' · <span class="mana">манна ' + (card.mana || 0) + '/' + (card.maxMana || 10) + '</span></span>'
-        + '<span>Удар ' + (card.attackMin || 0) + '–' + (card.attackMax || 0) + ' · метк. ' + (card.accuracy || 0) + '%</span>'
-        + curses);
-    button.addEventListener('click', () => onFighterClick(button));
-    return button;
+    empty.hidden = true;
+    body.hidden = false;
+    body.innerHTML = '<h3>' + escapeHtml(card.name) + '</h3>'
+        + '<p>' + escapeHtml((card.raceName || '') + (card.className ? ' · ' + card.className : '')) + '</p>'
+        + '<ul>' + (skills || '<li>Сейчас нет открытых навыков</li>') + curses + '</ul>';
 }
 
-function renderBoards() {
+function focusMatchup() {
+    if (hoverSide != null && hoverSlot != null) {
+        const side = hoverSide === 'ALLY' ? state.me : state.enemy;
+        const card = tableCards(side)[hoverSlot];
+        if (card && card.hp > 0) return { side: hoverSide, slot: hoverSlot, card };
+    }
+    if (actorSlot != null) {
+        const card = tableCards(state.me)[actorSlot];
+        if (card && card.hp > 0) return { side: 'ALLY', slot: actorSlot, card };
+    }
+    return null;
+}
+
+function cardNode(side, slot) {
+    return document.querySelector('.fighter[data-side="' + side + '"][data-slot="' + slot + '"]');
+}
+
+function tablePoint(node, edge, tableRect) {
+    const box = node.getBoundingClientRect();
+    return {
+        x: box.left + box.width / 2 - tableRect.left,
+        y: (edge === 'bottom' ? box.bottom - 16 : box.top + 16) - tableRect.top
+    };
+}
+
+function drawMatchupArrows() {
+    const svg = document.getElementById('matchupArrows');
+    const table = document.getElementById('pokerTable');
+    const hint = document.getElementById('matchupHint');
+    if (!svg || !table) return;
+    svg.querySelectorAll('.matchup-line').forEach(node => node.remove());
+    document.querySelectorAll('.fighter').forEach(node => node.classList.remove('matchup-prey', 'matchup-tough'));
+    const focus = focusMatchup();
+    if (!focus) {
+        if (hint) hint.textContent = 'Наведите или выберите карту: стрелка показывает, кто бьёт сильнее';
+        return;
+    }
+    const tableRect = table.getBoundingClientRect();
+    const rivals = focus.side === 'ALLY' ? tableCards(state.enemy) : tableCards(state.me);
+    const rivalSide = focus.side === 'ALLY' ? 'ENEMY' : 'ALLY';
+    let drawn = 0;
+    rivals.forEach((rival, slot) => {
+        if (!rival || rival.hp <= 0) return;
+        const fromNode = cardNode(focus.side, focus.slot);
+        const toNode = cardNode(rivalSide, slot);
+        if (!fromNode || !toNode) return;
+        if (hitsHarder(focus.card, rival)) {
+            addMatchupArrow(svg, tableRect, fromNode, toNode, focus.side === 'ALLY' ? 'top' : 'bottom', focus.side === 'ALLY' ? 'bottom' : 'top', 'strong', drawn);
+            toNode.classList.add('matchup-prey');
+            drawn += 1;
+        }
+        if (hitsHarder(rival, focus.card)) {
+            addMatchupArrow(svg, tableRect, toNode, fromNode, rivalSide === 'ALLY' ? 'top' : 'bottom', rivalSide === 'ALLY' ? 'bottom' : 'top', 'weak', drawn);
+            toNode.classList.add('matchup-tough');
+            drawn += 1;
+        }
+    });
+    if (hint) {
+        hint.textContent = drawn
+            ? 'Зелёная стрелка: эта карта бьёт сильнее. Красная: соперник бьёт сильнее.'
+            : focus.card.name + ' бьёт эти расы обычным уроном';
+    }
+}
+
+function addMatchupArrow(svg, tableRect, fromNode, toNode, fromEdge, toEdge, kind, index) {
+    const start = tablePoint(fromNode, fromEdge, tableRect);
+    const end = tablePoint(toNode, toEdge, tableRect);
+    const midX = (start.x + end.x) / 2 + ((index % 2 === 0) ? -10 : 10);
+    const midY = (start.y + end.y) / 2;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('class', 'matchup-line matchup-' + kind);
+    path.setAttribute('d', 'M ' + start.x + ' ' + start.y + ' Q ' + midX + ' ' + midY + ' ' + end.x + ' ' + end.y);
+    svg.appendChild(path);
+}
+
+function tableCards(side) {
+    return []
+        .concat(side && side.board ? side.board : [])
+        .concat(side && side.reserve ? side.reserve : [])
+        .concat(side && side.fallen ? side.fallen : []);
+}
+
+function boardKey() {
+    const pack = side => tableCards(side).map(card =>
+        [card.playerCardId, card.hp, card.mana, (card.curses || []).map(curse => curse.turnsLeft).join('.')].join(':')
+    ).join('|');
+    return pack(state.me) + '/' + pack(state.enemy);
+}
+
+function hpMap() {
+    const map = {};
+    tableCards(state.me).concat(tableCards(state.enemy)).forEach(card => {
+        map[card.playerCardId] = card.hp;
+    });
+    return map;
+}
+
+function renderBoards(before) {
+    const key = boardKey();
+    if (key === lastBoardKey && document.querySelector('.fighter')) {
+        fitBattleCards();
+        drawMatchupArrows();
+        renderSkillWidget();
+        return;
+    }
+    lastBoardKey = key;
     const enemyBoard = document.getElementById('enemyBoard');
     const allyBoard = document.getElementById('allyBoard');
     enemyBoard.innerHTML = '';
     allyBoard.innerHTML = '';
-    (state.enemy.board || []).forEach((card, slot) => enemyBoard.appendChild(fighterButton(card, 'ENEMY', slot)));
-    (state.me.board || []).forEach((card, slot) => allyBoard.appendChild(fighterButton(card, 'ALLY', slot)));
-    renderReserve('allyReserve', state.me.reserve, 'Ваш запас');
-    renderReserve('enemyReserve', state.enemy.reserve, 'Запас соперника');
+    tableCards(state.enemy).forEach((card, slot) => enemyBoard.appendChild(fighterButton(card, 'ENEMY', slot)));
+    tableCards(state.me).forEach((card, slot) => allyBoard.appendChild(fighterButton(card, 'ALLY', slot)));
+    fitBattleCards();
+    requestAnimationFrame(() => {
+        fitBattleCards();
+        drawMatchupArrows();
+        renderSkillWidget();
+    });
+    playBoardEffects(before);
 }
 
-function renderReserve(id, cards, title) {
-    const node = document.getElementById(id);
-    if (!node) return;
-    const list = cards || [];
-    if (!list.length) {
-        node.textContent = title + ': пусто';
-        return;
+function playBoardEffects(before) {
+    document.querySelectorAll('.fighter').forEach(node => {
+        const id = Number(node.dataset.cardId);
+        const hp = Number(node.dataset.hp);
+        const prev = before ? before[id] : null;
+        if (prev != null && hp < prev) {
+            showHit(node, prev - hp, hp <= 0);
+            return;
+        }
+        if (hp <= 0 && node.dataset.deadArt !== '1') node.classList.add('flipped');
+    });
+}
+
+function showHit(node, dealt, died) {
+    node.classList.add('hit-flash');
+    const pop = document.createElement('span');
+    pop.className = 'damage-pop';
+    pop.textContent = '−' + dealt;
+    node.appendChild(pop);
+    setTimeout(() => {
+        node.classList.remove('hit-flash');
+        pop.remove();
+        if (died && node.dataset.deadArt !== '1') node.classList.add('flipped');
+    }, died ? 620 : 560);
+}
+
+function openDropWindow() {
+    if (!state.drop) return null;
+    return window.open(
+        '/cards/battle/' + battleId + '/drop',
+        'cruel-world-drop',
+        'popup=yes,width=980,height=740,resizable=yes,scrollbars=no'
+    );
+}
+
+function goHome(win, home) {
+    try {
+        if (win && !win.closed) {
+            win.location.replace(home);
+            win.focus();
+            return true;
+        }
+    } catch (ex) {
+        return false;
     }
-    node.textContent = title + ': ' + list.map(card =>
-        card.name + ' · манна ' + (card.mana || 0) + '/' + (card.maxMana || 10)
-    ).join('; ');
+    return false;
 }
 
-function renderHistory() {
-    const list = document.getElementById('history');
-    list.innerHTML = '';
-    state.log.forEach(line => {
-        const item = document.createElement('li');
-        item.textContent = line;
-        list.appendChild(item);
-    });
-    list.scrollTop = list.scrollHeight;
-}
-
-function renderChat() {
-    const box = document.getElementById('chat');
-    box.innerHTML = '';
-    (state.chat || []).forEach(row => {
-        const line = document.createElement('p');
-        const name = document.createElement('strong');
-        name.textContent = row.username + ' ';
-        const text = document.createElement('span');
-        text.textContent = row.body;
-        line.append(name, text);
-        box.appendChild(line);
-    });
-    box.scrollTop = box.scrollHeight;
+function leaveBattleWindows() {
+    const home = '/cards';
+    try {
+        const dropWin = window.open('', 'cruel-world-drop');
+        if (dropWin && dropWin !== window) dropWin.close();
+    } catch (ex) {
+        // popup may already be closed
+    }
+    try {
+        if (window.opener && !window.opener.closed) {
+            goHome(window.opener, home);
+        }
+    } catch (ex) {
+        // opener may be unavailable
+    }
+    goHome(window, home);
+    try {
+        window.close();
+    } catch (ex) {
+        // some windows cannot be closed by script
+    }
+    if (!window.closed) location.replace(home);
 }
 
 function renderReward() {
-    const box = document.getElementById('reward');
-    if (!box) return;
-    if (!state.reward) {
-        box.hidden = true;
+    const hint = document.getElementById('hint');
+    const leave = document.getElementById('leaveBattle');
+    const openDrop = document.getElementById('openDrop');
+    const surrender = document.getElementById('surrender');
+    const finished = state.status !== 'ACTIVE';
+    if (surrender) surrender.hidden = finished;
+    if (!finished) {
+        if (leave) leave.hidden = true;
+        if (openDrop) openDrop.hidden = true;
         return;
     }
-    box.hidden = false;
-    box.innerHTML = '<h2>Награда</h2><p>' + state.reward.name + ' · ' + (state.reward.raceName || boot.rewardRaceName || '') + ' · ' + (state.reward.rarityLabel || boot.rewardRarityLabel || state.reward.rarity)
-        + '</p><p class="muted">' + (state.reward.description || '') + '</p>';
+    if (state.drop && state.drop.pending) {
+        if (!dropOpened) {
+            dropOpened = true;
+            openDropWindow();
+        }
+        if (hint) hint.textContent = 'Бой закончен. Выберите карту в окне выпадения.';
+        if (openDrop) openDrop.hidden = false;
+        if (leave) leave.hidden = true;
+        return;
+    }
+    if (hint) hint.textContent = state.practice ? 'Тренировочный бой закончен. Рейтинг не изменился.' : 'Бой закончен.';
+    if (openDrop) openDrop.hidden = true;
+    if (leave) leave.hidden = false;
 }
 
 function animateNewMoves() {
@@ -205,10 +516,6 @@ function animateNewMoves() {
     if (line.includes('бьёт')) stage.classList.add('flash-hit');
     else if (line.includes('лечит')) stage.classList.add('flash-heal');
     else if (line.includes('накладывает')) stage.classList.add('flash-curse');
-    document.querySelectorAll('.fighter').forEach(node => {
-        node.classList.add('pulse');
-        setTimeout(() => node.classList.remove('pulse'), 700);
-    });
 }
 
 function updateClock() {
@@ -227,7 +534,7 @@ function updateClock() {
 function restoreSelection() {
     if (actorSlot == null) return;
     const selected = document.querySelector('.fighter.ally[data-slot="' + actorSlot + '"]');
-    if (selected) selected.classList.add('selected');
+    if (selected && !selected.classList.contains('dead')) selected.classList.add('selected');
     else {
         actorSlot = null;
         action = null;
@@ -247,19 +554,32 @@ function renderHint() {
     const skills = document.getElementById('skills');
     skills.innerHTML = '';
     if (state.status !== 'ACTIVE') {
-        hint.textContent = 'Бой закончен.';
+        if (state.drop && state.drop.pending) {
+            hint.textContent = 'Бой закончен. Выберите карту в окне выпадения.';
+        } else if (state.practice) {
+            hint.textContent = 'Тренировочный бой закончен. Рейтинг не изменился.';
+        } else {
+            hint.textContent = 'Бой закончен.';
+        }
         return;
     }
     if (!state.myTurn) {
         hint.textContent = 'Ход соперника. Если он не пойдёт за 2 минуты, ход вернётся вам.';
         return;
     }
-    if (actorSlot == null) {
-        hint.textContent = 'Кликните свою карту на столе.';
+    if (spellIndex != null) {
+        const spell = ((state.me && state.me.spellHand) || [])[spellIndex];
+        hint.textContent = spell && spell.spellType === 'HEAL'
+            ? 'Кликните союзника, которого лечит «' + spell.name + '».'
+            : 'Кликните врага для заклинания «' + ((spell && spell.name) || '') + '».';
         return;
     }
-    const card = state.me.board[actorSlot];
-    if (!card) return;
+    if (actorSlot == null) {
+        hint.textContent = 'Ходите героем или заклинанием из руки.';
+        return;
+    }
+    const card = tableCards(state.me)[actorSlot];
+    if (!card || card.hp <= 0) return;
     (card.skills || []).forEach(skill => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -284,22 +604,27 @@ function renderHint() {
         skills.appendChild(btn);
     });
     if (!action) hint.textContent = 'Выберите навык: удар, лечение или проклятие.';
+    fitBattleCards();
+    requestAnimationFrame(fitBattleCards);
 }
 
 function applyState(next) {
+    const before = knownHp;
     state = Object.assign(state, next);
+    renderLogins();
     renderHero(document.getElementById('myHero'), state.myHero, 'Герой');
-    renderHero(document.getElementById('enemyHero'), state.enemyHero, state.enemy.username);
+    renderHero(document.getElementById('enemyHero'), state.enemyHero, 'Соперник');
     renderMana();
     if (!state.myTurn || state.status !== 'ACTIVE') {
         actorSlot = null;
         action = null;
         skillSlot = null;
+        spellIndex = null;
     }
-    renderBoards();
+    renderBoards(before);
+    renderSpells();
+    knownHp = hpMap();
     restoreSelection();
-    renderHistory();
-    renderChat();
     renderReward();
     renderHint();
     updateClock();
@@ -307,17 +632,76 @@ function applyState(next) {
     document.getElementById('surrender').hidden = state.status !== 'ACTIVE';
 }
 
+function renderSpells() {
+    const hand = document.getElementById('spellHand');
+    const meta = document.getElementById('spellMeta');
+    const enemyMeta = document.getElementById('enemySpells');
+    if (!hand) return;
+    const cards = (state.me && state.me.spellHand) || [];
+    const deckCount = (state.me && state.me.spellDeckCount) || 0;
+    if (meta) meta.textContent = 'Рука ' + cards.length + ' · колода ' + deckCount;
+    if (enemyMeta) {
+        enemyMeta.textContent = 'У соперника в руке ' + ((state.enemy && state.enemy.spellHandCount) || 0)
+            + ', в колоде ' + ((state.enemy && state.enemy.spellDeckCount) || 0);
+    }
+    hand.innerHTML = '';
+    cards.forEach((spell, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'spell-card rarity-' + (spell.rarity || '') + (spellIndex === index ? ' selected' : '');
+        button.innerHTML = '<strong>' + spell.name + '</strong><span>' + spell.manaCost + ' манны</span><span>'
+            + (spell.description || '') + '</span>';
+        button.disabled = state.status !== 'ACTIVE' || !state.myTurn;
+        button.addEventListener('click', () => {
+            if (state.status !== 'ACTIVE' || !state.myTurn) return;
+            spellIndex = index;
+            actorSlot = null;
+            action = null;
+            skillSlot = null;
+            document.querySelectorAll('.fighter').forEach(item => item.classList.remove('selected'));
+            renderSpells();
+            renderHint();
+        });
+        hand.appendChild(button);
+    });
+}
+
 function onFighterClick(button) {
     if (state.status !== 'ACTIVE' || !state.myTurn) return;
+    if (button.classList.contains('dead') || Number(button.dataset.hp) <= 0) return;
     const side = button.dataset.side;
     const slot = Number(button.dataset.slot);
+    if (spellIndex != null) {
+        const spell = ((state.me && state.me.spellHand) || [])[spellIndex];
+        if (!spell) return;
+        if (spell.spellType === 'HEAL' && side !== 'ALLY') return;
+        if (spell.spellType !== 'HEAL' && side !== 'ENEMY') return;
+        post('/cards/battle/' + battleId + '/spell', {
+            handIndex: spellIndex,
+            targetSide: side,
+            targetSlot: slot
+        }).then(() => {
+            spellIndex = null;
+            actorSlot = null;
+            action = null;
+            skillSlot = null;
+        });
+        return;
+    }
     if (side === 'ALLY' && action == null) {
         actorSlot = slot;
         action = null;
         skillSlot = null;
+        spellIndex = null;
         document.querySelectorAll('.fighter').forEach(item => item.classList.remove('selected'));
         button.classList.add('selected');
         renderHint();
+        fitBattleCards();
+        requestAnimationFrame(() => {
+            fitBattleCards();
+            drawMatchupArrows();
+            renderSkillWidget();
+        });
         return;
     }
     if (actorSlot == null || action == null) return;
@@ -333,6 +717,7 @@ function onFighterClick(button) {
         actorSlot = null;
         action = null;
         skillSlot = null;
+        spellIndex = null;
     });
 }
 
@@ -340,14 +725,16 @@ document.getElementById('surrender').addEventListener('click', () => {
     post('/cards/battle/' + battleId + '/give-up', {});
 });
 
-document.getElementById('chatForm').addEventListener('submit', event => {
-    event.preventDefault();
-    const input = document.getElementById('chatBody');
-    const body = input.value.trim();
-    if (!body) return;
-    post('/cards/battle/' + battleId + '/chat', { body }).then(data => {
-        if (data) input.value = '';
-    });
+document.getElementById('leaveBattle')?.addEventListener('click', leaveBattleWindows);
+document.getElementById('openDrop')?.addEventListener('click', () => {
+    dropOpened = true;
+    openDropWindow();
+});
+
+window.addEventListener('resize', () => {
+    fitBattleCards();
+    drawMatchupArrows();
+    renderSkillWidget();
 });
 
 async function poll() {

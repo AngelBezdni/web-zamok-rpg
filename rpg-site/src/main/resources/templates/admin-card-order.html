@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Заявка на карту')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
+<main class="wrap stack admin-cards">
+    <section class="hero">
+        <h1 th:text="${detail.row.kindLabel} + ': ' + ${detail.row.name}">Заявка</h1>
+        <p class="lead" th:text="${detail.username} + ' · ' + ${detail.row.statusLabel} + ' · ' + ${detail.row.createdAt}">игрок</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p><a th:href="@{/admin/card-orders}">К списку заявок</a></p>
+    </section>
+
+    <section class="card">
+        <h2>Данные заявки</h2>
+        <p><strong>Ранг:</strong> <span th:text="${detail.row.rarityLabel}">ранг</span>
+            · <strong>уровень:</strong> <span th:text="${detail.request.cardLevel} + '★'">1</span>
+            · <strong>урон:</strong> <span th:text="${detail.request.damage}">0</span></p>
+        <p th:if="${detail.request.raceCode != null}"><strong>Раса:</strong> <span th:text="${detail.request.raceCode}">раса</span>
+            · <strong>класс:</strong> <span th:text="${detail.request.classCode}">класс</span></p>
+        <p th:if="${detail.request.spellType != null}"><strong>Тип:</strong> <span th:text="${detail.request.spellType}">тип</span>
+            · <strong>мана:</strong> <span th:text="${detail.request.manaCost}">2</span>
+            · <strong>ходы:</strong> <span th:text="${detail.request.durationTurns}">0</span></p>
+        <p><strong>Какое действие производит:</strong></p>
+        <p th:text="${detail.request.actionText}">действие</p>
+        <p><strong>Какие требования:</strong></p>
+        <p th:text="${detail.request.requirements}">требования</p>
+        <p><strong>Описание:</strong></p>
+        <p th:text="${detail.request.description}">описание</p>
+        <p th:if="${detail.request.appearance != null}"><strong>Для генерации:</strong></p>
+        <p th:if="${detail.request.appearance != null}" th:text="${detail.request.appearance}">внешность</p>
+        <p th:if="${detail.request.strength != null}">
+            Сила <span th:text="${detail.request.strength}">0</span>
+            · интеллект <span th:text="${detail.request.intellect}">0</span>
+            · стойкость <span th:text="${detail.request.durability}">0</span>
+        </p>
+        <div th:if="${!#lists.isEmpty(detail.skills)}">
+            <h3>Навыки</h3>
+            <article th:each="skill : ${detail.skills}">
+                <p><strong th:text="${skill.slot} + '. ' + ${skill.name}">навык</strong>
+                    · <span th:text="${skill.effectLabel}">удар</span>
+                    · сила <span th:text="${skill.power}">0</span>
+                    · ходы <span th:text="${skill.durationTurns}">0</span>
+                    · мана <span th:text="${skill.manaCost}">0</span></p>
+                <p th:text="${skill.actionText}">действие</p>
+                <p class="muted" th:text="'Требования: ' + ${skill.requirements}">требования</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Задача на генерацию</h2>
+        <p class="muted">Картинка должна читаться в размере обычной игральной карты, без размытия. Текст на изображение не ставить.</p>
+        <article th:each="prompt : ${detail.prompts}">
+            <h3 th:text="${prompt.title}">файл</h3>
+            <p>Куда положить: <code th:text="${prompt.path}">путь</code></p>
+            <textarea readonly th:text="${prompt.prompt}">промпт</textarea>
+        </article>
+    </section>
+
+    <section class="card">
+        <h2>Статус</h2>
+        <form th:action="@{'/admin/card-orders/' + ${detail.row.id} + '/status'}" method="post">
+            <label>Статус
+                <select name="status">
+                    <option value="NEW" th:selected="${detail.request.status == 'NEW'}">Новая</option>
+                    <option value="IN_PROGRESS" th:selected="${detail.request.status == 'IN_PROGRESS'}">В работе</option>
+                    <option value="DONE" th:selected="${detail.request.status == 'DONE'}">Внедрена</option>
+                    <option value="REJECTED" th:selected="${detail.request.status == 'REJECTED'}">Отклонена</option>
+                </select>
+            </label>
+            <label>Заметка администратора<textarea name="adminNote" th:text="${detail.request.adminNote}"></textarea></label>
+            <button type="submit">Сохранить статус</button>
+        </form>
+    </section>
+
+    <section class="card" th:if="${detail.request.status != 'DONE'}">
+        <h2>Внедрить в игру</h2>
+        <p class="muted">Карта попадёт в каталог. Выпадение лучше включить после загрузки изображения.</p>
+        <form th:action="@{'/admin/card-orders/' + ${detail.row.id} + '/implement'}" method="post">
+            <label>Код файла<input name="code" required th:value="${detail.request.code}" placeholder="novyy-geroy"></label>
+            <div th:if="${detail.request.kind == 'CHARACTER'}">
+                <label>Сила<input type="number" min="1" name="strength" th:value="${detail.request.strength}"></label>
+                <label>Интеллект<input type="number" min="1" name="intellect" th:value="${detail.request.intellect}"></label>
+                <label>Урон<input type="number" min="1" name="damage" th:value="${detail.request.damage}"></label>
+                <label>Стойкость<input type="number" min="1" name="durability" th:value="${detail.request.durability}"></label>
+            </div>
+            <div th:if="${detail.request.kind == 'SPELL'}">
+                <label>Урон или сила<input type="number" min="1" name="damage" th:value="${detail.request.damage}"></label>
+            </div>
+            <label><input type="checkbox" name="active" value="true" checked> Карта активна</label>
+            <label><input type="checkbox" name="dropEnabled" value="true"> Выпадение</label>
+            <button type="submit">Внедрить в игру</button>
+        </form>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

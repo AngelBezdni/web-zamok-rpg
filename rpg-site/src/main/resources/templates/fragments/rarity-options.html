@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="options(selected)">
+    <option th:each="rank : ${rarities}"
+            th:value="${rank.code}"
+            th:selected="${rank.code == selected}"
+            th:text="${rank.label}">Редкость</option>
+</th:block>
+</body>
+</html>

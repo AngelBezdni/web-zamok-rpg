@@ -15,7 +15,11 @@ public interface CardBattleRepository extends JpaRepository<CardBattle, Long> {
     @Query("select b from CardBattle b where b.publicId = :publicId")
     Optional<CardBattle> findByPublicIdForUpdate(@Param("publicId") String publicId);
 
-    @Query("select b from CardBattle b where b.status = 'ACTIVE' and (b.player1Id = :userId or b.player2Id = :userId)")
+    @Query("""
+            select b from CardBattle b
+            where b.status = 'ACTIVE'
+              and (b.player1Id = :userId or (b.player2Id = :userId and b.practice = false))
+            """)
     Optional<CardBattle> findActiveForUser(@Param("userId") Long userId);
 
     List<CardBattle> findTop20ByPlayer1IdOrPlayer2IdOrderByCreatedAtDesc(Long player1Id, Long player2Id);

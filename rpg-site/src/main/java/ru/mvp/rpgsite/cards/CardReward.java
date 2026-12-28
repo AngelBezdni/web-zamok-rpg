@@ -22,11 +22,17 @@ public class CardReward {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "catalog_id", nullable = false)
+    @Column(name = "catalog_id")
     private Long catalogId;
 
-    @Column(name = "player_card_id", nullable = false)
+    @Column(name = "player_card_id")
     private Long playerCardId;
+
+    @Column(name = "offer_catalog_ids", length = 80)
+    private String offerCatalogIds;
+
+    @Column(name = "chosen_slot")
+    private Integer chosenSlot;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
@@ -40,4 +46,8 @@ public class CardReward {
     public void setCatalogId(Long catalogId) { this.catalogId = catalogId; }
     public Long getPlayerCardId() { return playerCardId; }
     public void setPlayerCardId(Long playerCardId) { this.playerCardId = playerCardId; }
+    public String getOfferCatalogIds() { return offerCatalogIds; }
+    public void setOfferCatalogIds(String offerCatalogIds) { this.offerCatalogIds = offerCatalogIds; }
+    public Integer getChosenSlot() { return chosenSlot; }
+    public void setChosenSlot(Integer chosenSlot) { this.chosenSlot = chosenSlot; }
 }

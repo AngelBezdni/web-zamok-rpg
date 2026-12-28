@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Заказ персонажа')}"></head>
+<body class="world">
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap world-main">
+    <header class="world-bar">
+        <div class="world-actions">
+            <h1>Заказать карту персонажа</h1>
+            <p class="lead">Все поля обязательны. По ним администратор поставит задачу на генерацию карты.</p>
+        </div>
+        <div th:replace="~{fragments/world-nav :: nav('order')}"></div>
+        <div class="world-tabs" data-tabs="order-hero">
+            <button type="button" class="active" data-tab="card">Карта</button>
+            <button type="button" data-tab="stats">Статы</button>
+            <button type="button" data-tab="skills-a">Навыки 1–3</button>
+            <button type="button" data-tab="skills-b">Навыки 4–5</button>
+            <button type="button" data-tab="art">Картинка</button>
+        </div>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    </header>
+    <section class="world-fill">
+        <form class="order-form" th:action="@{/cards/order/character}" method="post">
+            <div class="world-pane" data-pane-group="order-hero" data-pane="card">
+                <div class="order-grid">
+                    <label>Имя персонажа<input name="name" maxlength="80" th:value="${form.name}"></label>
+                    <label>Код латиницей, если есть<input name="code" maxlength="64" th:value="${form.code}" placeholder="novyy-geroy"></label>
+                    <label>Раса
+                        <select name="raceCode">
+                            <option th:each="race : ${races}" th:value="${race.code}" th:selected="${race.code == form.raceCode}" th:text="${race.name}">Раса</option>
+                        </select>
+                    </label>
+                    <label>Класс
+                        <select name="classCode">
+                            <option th:each="item : ${classes}" th:value="${item.code}" th:selected="${item.code == form.classCode}" th:text="${item.label}">Класс</option>
+                        </select>
+                    </label>
+                    <label>Ранг
+                        <select name="rarity" th:insert="~{fragments/rarity-options :: options(${form.rarity})}"></select>
+                    </label>
+                    <label>Уровень
+                        <select name="cardLevel">
+                            <option th:each="star : ${#numbers.sequence(1, 5)}" th:value="${star}" th:selected="${star == form.cardLevel}" th:text="${star} + '★'">1</option>
+                        </select>
+                    </label>
+                    <label class="wide">Какое действие производит персонаж<textarea name="actionText" th:text="${form.actionText}"></textarea></label>
+                    <label class="wide">Какие требования<textarea name="requirements" th:text="${form.requirements}"></textarea></label>
+                    <label class="wide">Описание персонажа<textarea name="description" th:text="${form.description}"></textarea></label>
+                </div>
+            </div>
+            <div class="world-pane" data-pane-group="order-hero" data-pane="stats" hidden>
+                <div class="order-grid">
+                    <label>Сила<input type="number" min="1" name="strength" th:value="${form.strength}"></label>
+                    <label>Интеллект<input type="number" min="1" name="intellect" th:value="${form.intellect}"></label>
+                    <label>Сколько урона<input type="number" min="1" name="damage" th:value="${form.damage}"></label>
+                    <label>Стойкость<input type="number" min="1" name="durability" th:value="${form.durability}"></label>
+                </div>
+            </div>
+            <div class="world-pane" data-pane-group="order-hero" data-pane="skills-a" hidden>
+                <div class="order-skills" th:each="skill, stat : ${form.skills}" th:if="${skill.slot <= 3}">
+                    <h3 th:text="'Навык ' + ${skill.slot}">Навык</h3>
+                    <input type="hidden" th:name="'skills[' + ${stat.index} + '].slot'" th:value="${skill.slot}">
+                    <div class="order-grid">
+                        <label>Имя<input th:name="'skills[' + ${stat.index} + '].name'" th:value="${skill.name}"></label>
+                        <label>Действие
+                            <select th:name="'skills[' + ${stat.index} + '].effectKind'">
+                                <option value="ATTACK" th:selected="${skill.effectKind == 'ATTACK'}">Удар</option>
+                                <option value="HEAL" th:selected="${skill.effectKind == 'HEAL'}">Лечение</option>
+                                <option value="WEAKEN" th:selected="${skill.effectKind == 'WEAKEN'}">Ослабление</option>
+                                <option value="DOT" th:selected="${skill.effectKind == 'DOT'}">Проклятие, тлен</option>
+                            </select>
+                        </label>
+                        <label>Сколько урона или силы<input type="number" min="1" th:name="'skills[' + ${stat.index} + '].power'" th:value="${skill.power}"></label>
+                        <label>Ходы<input type="number" min="0" th:name="'skills[' + ${stat.index} + '].durationTurns'" th:value="${skill.durationTurns}"></label>
+                        <label>Мана<input type="number" min="1" th:name="'skills[' + ${stat.index} + '].manaCost'" th:value="${skill.manaCost}"></label>
+                        <label class="wide">Какое действие производит<textarea th:name="'skills[' + ${stat.index} + '].actionText'" th:text="${skill.actionText}"></textarea></label>
+                        <label class="wide">Какие требования<textarea th:name="'skills[' + ${stat.index} + '].requirements'" th:text="${skill.requirements}"></textarea></label>
+                    </div>
+                </div>
+            </div>
+            <div class="world-pane" data-pane-group="order-hero" data-pane="skills-b" hidden>
+                <div class="order-skills" th:each="skill, stat : ${form.skills}" th:if="${skill.slot > 3}">
+                    <h3 th:text="'Навык ' + ${skill.slot}">Навык</h3>
+                    <input type="hidden" th:name="'skills[' + ${stat.index} + '].slot'" th:value="${skill.slot}">
+                    <div class="order-grid">
+                        <label>Имя<input th:name="'skills[' + ${stat.index} + '].name'" th:value="${skill.name}"></label>
+                        <label>Действие
+                            <select th:name="'skills[' + ${stat.index} + '].effectKind'">
+                                <option value="ATTACK" th:selected="${skill.effectKind == 'ATTACK'}">Удар</option>
+                                <option value="HEAL" th:selected="${skill.effectKind == 'HEAL'}">Лечение</option>
+                                <option value="WEAKEN" th:selected="${skill.effectKind == 'WEAKEN'}">Ослабление</option>
+                                <option value="DOT" th:selected="${skill.effectKind == 'DOT'}">Проклятие, тлен</option>
+                            </select>
+                        </label>
+                        <label>Сколько урона или силы<input type="number" min="1" th:name="'skills[' + ${stat.index} + '].power'" th:value="${skill.power}"></label>
+                        <label>Ходы<input type="number" min="0" th:name="'skills[' + ${stat.index} + '].durationTurns'" th:value="${skill.durationTurns}"></label>
+                        <label>Мана<input type="number" min="1" th:name="'skills[' + ${stat.index} + '].manaCost'" th:value="${skill.manaCost}"></label>
+                        <label class="wide">Какое действие производит<textarea th:name="'skills[' + ${stat.index} + '].actionText'" th:text="${skill.actionText}"></textarea></label>
+                        <label class="wide">Какие требования<textarea th:name="'skills[' + ${stat.index} + '].requirements'" th:text="${skill.requirements}"></textarea></label>
+                    </div>
+                </div>
+            </div>
+            <div class="world-pane" data-pane-group="order-hero" data-pane="art" hidden>
+                <div class="order-grid">
+                    <label class="wide">Внешность и поза для генерации карты<textarea name="appearance" th:text="${form.appearance}"></textarea></label>
+                    <p class="muted wide">Картинка будет размером с игральную карту. Опишите лицо, костюм, оружие и расу так, чтобы силуэт читался на маленькой карте.</p>
+                </div>
+            </div>
+            <div class="order-submit">
+                <button type="submit">Отправить заявку</button>
+                <a class="button secondary" th:href="@{/cards/order}">К заявкам</a>
+            </div>
+        </form>
+        <div></div>
+    </section>
+</main>
+<script th:src="@{/js/world.js}"></script>
+</body>
+</html>

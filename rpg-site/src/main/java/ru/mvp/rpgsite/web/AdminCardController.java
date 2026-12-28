@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ru.mvp.rpgsite.cards.CardAdminService;
 import ru.mvp.rpgsite.cards.CardCatalog;
+import ru.mvp.rpgsite.cards.CardRules;
 import ru.mvp.rpgsite.common.BusinessException;
 
 @Controller
@@ -23,7 +24,11 @@ public class AdminCardController {
 
     @GetMapping("/admin/cards")
     public String list(Model model) {
-        model.addAttribute("cards", cards.allCards());
+        model.addAttribute("cards", cards.table());
+        model.addAttribute("spells", cards.spellTable());
+        model.addAttribute("races", cards.races());
+        model.addAttribute("classes", CardRules.classes());
+        model.addAttribute("rarities", CardRules.rarities());
         return "admin-cards";
     }
 
@@ -52,12 +57,46 @@ public class AdminCardController {
     ) {
         try {
             CardCatalog saved = cards.save(form, image);
-            redirect.addFlashAttribute("message", "Карта сохранена и может выпадать из пула.");
+            redirect.addFlashAttribute("message", "Карта сохранена. Выпадение зависит от галочки пула.");
             return "redirect:/admin/cards/" + saved.getId();
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
             return form.id == null ? "redirect:/admin/cards/new" : "redirect:/admin/cards/" + form.id;
         }
+    }
+
+    @PostMapping("/admin/cards/{id}/row")
+    public String saveRow(
+            @PathVariable Long id,
+            CardAdminService.CardRowForm form,
+            @RequestParam(required = false) MultipartFile image,
+            RedirectAttributes redirect
+    ) {
+        form.id = id;
+        try {
+            cards.saveRow(form, image);
+            redirect.addFlashAttribute("message", "Карта сохранена.");
+        } catch (BusinessException ex) {
+            redirect.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/cards#card-" + id;
+    }
+
+    @PostMapping("/admin/spells/{id}")
+    public String saveSpell(
+            @PathVariable Long id,
+            CardAdminService.SpellRowForm form,
+            @RequestParam(required = false) MultipartFile image,
+            RedirectAttributes redirect
+    ) {
+        form.id = id;
+        try {
+            cards.saveSpell(form, image);
+            redirect.addFlashAttribute("message", "Заклинание сохранено.");
+        } catch (BusinessException ex) {
+            redirect.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/cards#spell-" + id;
     }
 
     @PostMapping("/admin/cards/sync-images")
@@ -70,5 +109,7 @@ public class AdminCardController {
     private void fill(Model model, CardAdminService.CardForm form) {
         model.addAttribute("form", form);
         model.addAttribute("races", cards.races());
+        model.addAttribute("classes", CardRules.classes());
+        model.addAttribute("rarities", CardRules.rarities());
     }
 }

@@ -1,10 +1,13 @@
 package ru.mvp.rpgsite.web;
 
+import java.nio.file.Files;
 import java.security.Principal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -22,8 +25,11 @@ import ru.mvp.rpgsite.cards.CardCombo;
 import ru.mvp.rpgsite.cards.CardGameService;
 import ru.mvp.rpgsite.cards.CardImageStorage;
 import ru.mvp.rpgsite.cards.CardMatchService;
+import ru.mvp.rpgsite.cards.CardRules;
 import ru.mvp.rpgsite.cards.CardReward;
 import ru.mvp.rpgsite.cards.PlayerCardRating;
+import ru.mvp.rpgsite.cards.SpellService;
+import ru.mvp.rpgsite.cards.TrainingOpponent;
 import ru.mvp.rpgsite.common.BusinessException;
 import ru.mvp.rpgsite.payment.PaymentService;
 import ru.mvp.rpgsite.user.UserAccount;
@@ -37,6 +43,7 @@ public class CardController {
     private final CardBattleRepository battleRepo;
     private final CardImageStorage images;
     private final PaymentService payments;
+    private final SpellService spells;
 
     public CardController(
             CardGameService game,
@@ -44,7 +51,8 @@ public class CardController {
             CardBattleService battles,
             CardBattleRepository battleRepo,
             CardImageStorage images,
-            PaymentService payments
+            PaymentService payments,
+            SpellService spells
     ) {
         this.game = game;
         this.matches = matches;
@@ -52,6 +60,7 @@ public class CardController {
         this.battleRepo = battleRepo;
         this.images = images;
         this.payments = payments;
+        this.spells = spells;
     }
 
     @GetMapping("/cards")
@@ -63,62 +72,92 @@ public class CardController {
         }
         game.ensureRating(user.getId());
         if (!game.hasCollection(user.getId())) {
-            model.addAttribute("races", game.races());
-            return "cards-start";
+            return "redirect:/cards/deck";
         }
         model.addAttribute("cards", game.collection(user.getId()));
+        model.addAttribute("races", game.races());
+        model.addAttribute("classes", CardRules.classes());
+        model.addAttribute("rarities", CardRules.rarities());
         model.addAttribute("rating", game.ensureRating(user.getId()));
         model.addAttribute("hero", game.ensureHero(user.getId()));
+        spells.ensureLoadout(user.getId());
         model.addAttribute("deckReady", game.hasSavedDeck(user.getId()));
+        CardReward pending = battles.pendingDrop(user.getId());
+        String pendingDropId = null;
+        if (pending != null) {
+            pendingDropId = battleRepo.findById(pending.getBattleId()).map(CardBattle::getPublicId).orElse(null);
+        }
+        model.addAttribute("pendingDropId", pendingDropId);
         return "cards";
     }
 
     @GetMapping("/cards/hero")
-    public String hero(Principal principal, Model model, RedirectAttributes redirect) {
+    public String hero(Principal principal, RedirectAttributes redirect) {
         try {
             UserAccount user = requireAccess(principal);
             if (!game.hasCollection(user.getId())) {
-                return "redirect:/cards";
+                return "redirect:/cards/deck";
             }
-            List<CardGameService.CardView> deck = game.deck(user.getId());
-            ru.mvp.rpgsite.cards.PlayerHero hero = game.ensureHero(user.getId());
-            model.addAttribute("heroCard", deck.isEmpty() ? null : deck.get(0));
-            model.addAttribute("hero", hero);
-            model.addAttribute("branches", heroBranches(hero));
-            return "cards-hero";
+            Long heroCardId = game.mainHeroCardId(user.getId());
+            if (heroCardId == null) {
+                redirect.addFlashAttribute("error", "Соберите колоду, чтобы назначить главного героя.");
+                return "redirect:/cards/deck";
+            }
+            return "redirect:/cards/" + heroCardId + "?tab=tree";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
             return "redirect:/cards";
         }
     }
 
-    @PostMapping("/cards/hero/upgrade")
-    public String upgradeHero(Principal principal, @RequestParam String branch, RedirectAttributes redirect) {
+    @PostMapping("/cards/{id}/hero/upgrade")
+    public String upgradeHero(
+            Principal principal,
+            @PathVariable Long id,
+            @RequestParam String branch,
+            RedirectAttributes redirect
+    ) {
         try {
-            game.upgradeHero(requireAccess(principal), branch);
+            game.upgradeHero(requireAccess(principal), id, branch);
             redirect.addFlashAttribute("message", "Ветка героя прокачана.");
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
         }
-        return "redirect:/cards/hero";
+        return "redirect:/cards/" + id + "?tab=tree";
     }
 
-    @PostMapping("/cards/start")
-    public String start(Principal principal, @RequestParam String raceCode, RedirectAttributes redirect) {
+    @PostMapping("/cards/draft/open")
+    public String openDraft(Principal principal, @RequestParam int slot, RedirectAttributes redirect) {
         try {
-            game.grantStarter(game.requireUser(principal.getName()), raceCode);
-            redirect.addFlashAttribute("message", "Стартовая колода выдана. Первая карта — главный герой.");
+            UserAccount starter = requireAccess(principal);
+            boolean taken = game.openStarterCard(starter, slot);
+            if (taken) {
+                spells.ensureLoadout(starter.getId());
+                redirect.addFlashAttribute("message", "Пять открытых карт получены. Первая открытая карта стала главным героем. С собой можно взять до 10 заклинаний.");
+            }
+            return "redirect:/cards/deck";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/cards/deck";
         }
-        return "redirect:/cards";
     }
 
     @GetMapping("/cards/{id}")
-    public String card(Principal principal, @PathVariable Long id, Model model, RedirectAttributes redirect) {
+    public String card(
+            Principal principal,
+            @PathVariable Long id,
+            @RequestParam(required = false) String tab,
+            Model model,
+            RedirectAttributes redirect
+    ) {
+        String requestTab = tab;
         try {
             UserAccount user = requireAccess(principal);
+            game.ensureHero(user.getId());
             model.addAttribute("card", game.requireOwnCard(user.getId(), id));
+            model.addAttribute("heroTree", game.heroTree(user.getId(), id));
+            model.addAttribute("previewHeroSkills", game.previewHeroSkills(user.getId(), id));
+            model.addAttribute("tab", "tree".equals(requestTab) ? "tree" : "overview");
             return "cards-card";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
@@ -148,29 +187,55 @@ public class CardController {
         return "redirect:/cards/" + id;
     }
 
+    @PostMapping("/cards/{id}/convert")
+    public String convert(Principal principal, @PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            game.convertCopy(requireAccess(principal), id);
+            redirect.addFlashAttribute("message", "Лишняя копия преобразована в 500 опыта.");
+        } catch (BusinessException ex) {
+            redirect.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/cards/" + id;
+    }
+
     @GetMapping("/cards/deck")
     public String deck(Principal principal, Model model, RedirectAttributes redirect) {
         try {
             UserAccount user = requireAccess(principal);
             if (!game.hasCollection(user.getId())) {
-                return "redirect:/cards";
+                List<CardGameService.DraftCard> offer = game.starterOffer(user);
+                model.addAttribute("offer", offer);
+                model.addAttribute("openedCount", offer.stream().filter(CardGameService.DraftCard::opened).count());
+                return "cards-draft";
             }
+            spells.ensureLoadout(user.getId());
             List<CardGameService.CardView> deck = game.deck(user.getId());
             model.addAttribute("collection", game.collection(user.getId()));
             model.addAttribute("deck", deck);
+            model.addAttribute("spells", spells.collection(user.getId()));
+            model.addAttribute("spellDeck", spells.deck(user.getId()));
             model.addAttribute("comboLines", comboLines(deck));
             return "cards-deck";
         } catch (BusinessException ex) {
-            redirect.addFlashAttribute("error", ex.getMessage());
-            return "redirect:/cards";
+            model.addAttribute("error", ex.getMessage());
+            model.addAttribute("offer", List.of());
+            model.addAttribute("openedCount", 0);
+            return "cards-draft";
         }
     }
 
     @PostMapping("/cards/deck")
-    public String saveDeck(Principal principal, @RequestParam List<Long> cardIds, RedirectAttributes redirect) {
+    public String saveDeck(
+            Principal principal,
+            @RequestParam List<Long> cardIds,
+            @RequestParam(required = false) List<Long> spellIds,
+            RedirectAttributes redirect
+    ) {
         try {
-            game.saveDeck(requireAccess(principal), cardIds);
-            redirect.addFlashAttribute("message", "Колода из 5 карт сохранена. Первая карта стала главным героем.");
+            UserAccount user = requireAccess(principal);
+            game.saveDeck(user, cardIds);
+            spells.saveDeck(user, spellIds);
+            redirect.addFlashAttribute("message", "Колода сохранена: 5 героев и до 10 заклинаний. Первая карта стала главным героем.");
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
         }
@@ -182,13 +247,16 @@ public class CardController {
         try {
             UserAccount user = requireAccess(principal);
             if (!game.hasCollection(user.getId())) {
-                return "redirect:/cards";
+                return "redirect:/cards/deck";
             }
             CardBattle active = battleRepo.findActiveForUser(user.getId()).orElse(null);
             model.addAttribute("activeBattleId", active == null ? null : active.getPublicId());
+            spells.ensureLoadout(user.getId());
             List<CardGameService.CardView> deck = game.deck(user.getId());
             model.addAttribute("collection", game.collection(user.getId()));
             model.addAttribute("deck", deck);
+            model.addAttribute("spells", spells.collection(user.getId()));
+            model.addAttribute("spellDeck", spells.deck(user.getId()));
             model.addAttribute("deckReady", game.hasSavedDeck(user.getId()));
             model.addAttribute("comboLines", comboLines(deck));
             return "cards-battle";
@@ -199,10 +267,17 @@ public class CardController {
     }
 
     @PostMapping("/cards/battle/deck")
-    public String saveBattleDeck(Principal principal, @RequestParam List<Long> cardIds, RedirectAttributes redirect) {
+    public String saveBattleDeck(
+            Principal principal,
+            @RequestParam List<Long> cardIds,
+            @RequestParam(required = false) List<Long> spellIds,
+            RedirectAttributes redirect
+    ) {
         try {
-            game.saveDeck(requireAccess(principal), cardIds);
-            redirect.addFlashAttribute("message", "Колода из 5 карт собрана. Можно искать соперника.");
+            UserAccount user = requireAccess(principal);
+            game.saveDeck(user, cardIds);
+            spells.saveDeck(user, spellIds);
+            redirect.addFlashAttribute("message", "Колода собрана: 5 героев и до 10 заклинаний. Можно искать соперника.");
             return "redirect:/cards/battle/lobby";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
@@ -214,8 +289,9 @@ public class CardController {
     public String battleLobby(Principal principal, Model model, RedirectAttributes redirect) {
         try {
             UserAccount user = requireAccess(principal);
+            spells.ensureLoadout(user.getId());
             if (!game.hasSavedDeck(user.getId())) {
-                redirect.addFlashAttribute("error", "Сначала соберите колоду из 5 карт.");
+                redirect.addFlashAttribute("error", "Сначала соберите колоду из 5 героев.");
                 return "redirect:/cards/battle";
             }
             CardBattle active = battleRepo.findActiveForUser(user.getId()).orElse(null);
@@ -232,6 +308,17 @@ public class CardController {
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
             return "redirect:/cards";
+        }
+    }
+
+    @PostMapping("/cards/battle/practice")
+    public String practice(Principal principal, RedirectAttributes redirect) {
+        try {
+            CardBattle battle = matches.startPractice(requireAccess(principal));
+            return "redirect:/cards/battle/" + battle.getPublicId();
+        } catch (BusinessException ex) {
+            redirect.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/cards/battle/lobby";
         }
     }
 
@@ -281,6 +368,24 @@ public class CardController {
         return "redirect:/cards/battle/lobby";
     }
 
+    @GetMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/drop")
+    public String drop(Principal principal, @PathVariable String publicId, Model model, RedirectAttributes redirect) {
+        try {
+            UserAccount user = requireAccess(principal);
+            CardBattle battle = battles.sync(user, publicId);
+            if (!"FINISHED".equals(battle.getStatus())) {
+                return "redirect:/cards/battle/" + publicId;
+            }
+            model.addAttribute("battle", battle);
+            model.addAttribute("drop", battles.dropView(user, battle));
+            model.addAttribute("winner", battle.getWinnerId() != null && battle.getWinnerId().equals(user.getId()));
+            return "cards-battle-drop";
+        } catch (BusinessException ex) {
+            redirect.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/cards";
+        }
+    }
+
     @GetMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}")
     public String battle(Principal principal, @PathVariable String publicId, Model model, RedirectAttributes redirect) {
         try {
@@ -292,20 +397,14 @@ public class CardController {
             model.addAttribute("battle", battle);
             model.addAttribute("state", state);
             model.addAttribute("me", me);
-            model.addAttribute("enemy", enemy);
+            model.addAttribute("enemy", battles.hiddenSpells(enemy));
             model.addAttribute("myHero", me.hero());
             model.addAttribute("enemyHero", enemy.hero());
             model.addAttribute("myTurn", "ACTIVE".equals(battle.getStatus()) && battle.getTurnUserId().equals(user.getId()));
             model.addAttribute("remainingMs", battles.remainingMs(battle));
             model.addAttribute("turnSeconds", ru.mvp.rpgsite.cards.CardRules.TURN_SECONDS);
             model.addAttribute("chat", battles.chatOf(battle.getId()));
-            CardReward reward = battles.rewardOf(battle.getId());
-            boolean showReward = reward != null && reward.getUserId().equals(user.getId());
-            model.addAttribute("reward", showReward ? reward : null);
-            ru.mvp.rpgsite.cards.CardCatalog rewardCard = showReward ? game.requireCatalog(reward.getCatalogId()) : null;
-            model.addAttribute("rewardCard", rewardCard);
-            model.addAttribute("rewardRaceName", rewardCard == null ? null : ru.mvp.rpgsite.cards.CardRules.raceName(rewardCard.getRaceCode()));
-            model.addAttribute("rewardRarityLabel", rewardCard == null ? null : ru.mvp.rpgsite.cards.CardRules.rarityLabel(rewardCard.getRarity()));
+            model.addAttribute("drop", battles.dropView(user, battle));
             return "cards-battle-play";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
@@ -348,17 +447,25 @@ public class CardController {
             requireAccess(principal);
             List<RatingRow> players = new ArrayList<>();
             for (PlayerCardRating rating : game.ratingTable()) {
+                if (TrainingOpponent.USERNAME.equalsIgnoreCase(game.username(rating.getUserId()))) {
+                    continue;
+                }
                 players.add(new RatingRow(game.username(rating.getUserId()), rating.getRating(), rating.getWins(), rating.getLosses()));
             }
             model.addAttribute("players", players);
             List<CardRatingRow> cards = new ArrayList<>();
-            game.topCards().forEach(card -> cards.add(new CardRatingRow(
-                    game.username(card.getUserId()),
-                    game.view(card).name(),
-                    game.view(card).raceName(),
-                    card.getStars(),
-                    card.getRating()
-            )));
+            game.topCards().forEach(card -> {
+                if (TrainingOpponent.USERNAME.equalsIgnoreCase(game.username(card.getUserId()))) {
+                    return;
+                }
+                cards.add(new CardRatingRow(
+                        game.username(card.getUserId()),
+                        game.view(card).name(),
+                        game.view(card).raceName(),
+                        card.getStars(),
+                        card.getRating()
+                ));
+            });
             model.addAttribute("cards", cards);
             return "cards-rating";
         } catch (BusinessException ex) {
@@ -367,16 +474,52 @@ public class CardController {
         }
     }
 
-    @GetMapping("/cards/images/{filename}")
+    @GetMapping("/cards/images/card/{variant:wounded|dead}/{filename:.+}")
+    public ResponseEntity<Resource> cardVariantImage(@PathVariable String variant, @PathVariable String filename) {
+        return serveCardImage(images.variantFile(filename, variant));
+    }
+
+    @GetMapping("/cards/images/card/{filename:.+}")
+    public ResponseEntity<Resource> cardImage(@PathVariable String filename) {
+        return serveCardImage(filename);
+    }
+
+    @GetMapping("/cards/images/{variant:wounded|dead}/{filename:.+}")
+    public ResponseEntity<Resource> variantImage(@PathVariable String variant, @PathVariable String filename) {
+        return image(images.variantFile(filename, variant));
+    }
+
+    @GetMapping("/cards/images/{filename:.+}")
     public ResponseEntity<Resource> image(@PathVariable String filename) {
-        if (!images.exists(filename)) {
+        return imageFile(filename, images.file(filename));
+    }
+
+    private ResponseEntity<Resource> serveCardImage(String relativeFile) {
+        if (!images.exists(relativeFile)) {
+            return ResponseEntity.notFound().build();
+        }
+        return imageFile(relativeFile, images.cardFile(relativeFile));
+    }
+
+    private ResponseEntity<Resource> imageFile(String filename, java.nio.file.Path path) {
+        if (path == null || !images.exists(filename)) {
             return ResponseEntity.notFound().build();
         }
         String lower = filename.toLowerCase();
         MediaType type = lower.endsWith(".png") ? MediaType.IMAGE_PNG
                 : lower.endsWith(".webp") ? MediaType.parseMediaType("image/webp")
                 : MediaType.IMAGE_JPEG;
-        return ResponseEntity.ok().contentType(type).body(new FileSystemResource(images.file(filename)));
+        long modified = 0L;
+        try {
+            modified = Files.getLastModifiedTime(path).toMillis();
+        } catch (java.io.IOException ignored) {
+            modified = 0L;
+        }
+        return ResponseEntity.ok()
+                .contentType(type)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePublic())
+                .lastModified(modified)
+                .body(new FileSystemResource(path));
     }
 
     private UserAccount requireAccess(Principal principal) {
@@ -388,26 +531,6 @@ public class CardController {
         return user;
     }
 
-    private List<HeroBranchView> heroBranches(ru.mvp.rpgsite.cards.PlayerHero hero) {
-        List<HeroBranchView> branches = new ArrayList<>();
-        for (String code : List.of("BLADE", "WARD", "WILL")) {
-            int rank = ru.mvp.rpgsite.cards.HeroTree.rankOf(hero, code);
-            int nextCost = rank >= ru.mvp.rpgsite.cards.HeroTree.MAX_RANK
-                    ? 0
-                    : ru.mvp.rpgsite.cards.HeroTree.upgradeCost(rank);
-            branches.add(new HeroBranchView(
-                    code,
-                    ru.mvp.rpgsite.cards.HeroTree.branchName(code),
-                    rank,
-                    nextCost,
-                    ru.mvp.rpgsite.cards.HeroTree.nodeText(code, 1),
-                    ru.mvp.rpgsite.cards.HeroTree.nodeText(code, 2),
-                    ru.mvp.rpgsite.cards.HeroTree.nodeText(code, 3)
-            ));
-        }
-        return branches;
-    }
-
     private List<String> comboLines(List<CardGameService.CardView> deck) {
         if (deck == null || deck.isEmpty()) {
             return List.of();
@@ -416,17 +539,6 @@ public class CardController {
                 deck.stream().map(CardGameService.CardView::raceCode).toList(),
                 deck.stream().map(CardGameService.CardView::raceName).toList()
         ).lines();
-    }
-
-    public record HeroBranchView(
-            String code,
-            String name,
-            int rank,
-            int nextCost,
-            String rank1,
-            String rank2,
-            String rank3
-    ) {
     }
 
     public record RatingRow(String username, int rating, int wins, int losses) {

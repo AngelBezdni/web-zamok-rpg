@@ -3,60 +3,65 @@
 <head th:replace="~{fragments/layout :: head('Карта')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
-<main class="wrap stack">
+<main class="wrap stack admin-cards">
     <section class="card">
         <h1 th:text="${form.id == null} ? 'Новая карта' : 'Правка карты'">Карта</h1>
+        <p class="admin-legend">
+            <span class="edit-mark">Жёлтое — правится в админке</span>
+            <span class="lock-mark">Красное — только в коде</span>
+        </p>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
         <form th:action="@{/admin/cards}" method="post" enctype="multipart/form-data">
             <input type="hidden" name="id" th:if="${form.id != null}" th:value="${form.id}">
-            <label for="code">Код файла</label>
-            <input id="code" name="code" required th:value="${form.code}" placeholder="alaya-grafinya">
-            <label for="raceCode">Раса</label>
+            <label class="lock-mark" th:if="${form.id != null}">Код файла</label>
+            <label class="edit-mark" th:if="${form.id == null}" for="code">Код файла</label>
+            <input id="code" name="code" required th:value="${form.code}" th:readonly="${form.id != null}" placeholder="alaya-grafinya">
+            <label class="edit-mark" for="raceCode">Раса</label>
             <select id="raceCode" name="raceCode">
                 <option th:each="race : ${races}" th:value="${race.code}" th:selected="${race.code == form.raceCode}" th:text="${race.name}">Раса</option>
             </select>
-            <label for="name">Имя героя</label>
-            <input id="name" name="name" required th:value="${form.name}">
-            <label for="description">Описание</label>
-            <textarea id="description" name="description" required th:text="${form.description}"></textarea>
-            <label for="rarity">Редкость</label>
-            <select id="rarity" name="rarity">
-                <option value="RARE" th:selected="${form.rarity == 'RARE'}">Редкая</option>
-                <option value="EPIC" th:selected="${form.rarity == 'EPIC'}">Эпическая</option>
-                <option value="LEGENDARY" th:selected="${form.rarity == 'LEGENDARY'}">Легендарная</option>
+            <label class="edit-mark" for="classCode">Класс</label>
+            <select id="classCode" name="classCode">
+                <option th:each="item : ${classes}" th:value="${item.code}" th:selected="${item.code == form.classCode}" th:text="${item.label}">Класс</option>
             </select>
-            <label for="strength">Сила</label>
+            <label class="edit-mark" for="name">Имя героя</label>
+            <input id="name" name="name" required th:value="${form.name}">
+            <label class="edit-mark" for="description">Описание</label>
+            <textarea id="description" name="description" required th:text="${form.description}"></textarea>
+            <label class="edit-mark" for="rarity">Редкость</label>
+            <select id="rarity" name="rarity" th:insert="~{fragments/rarity-options :: options(${form.rarity})}"></select>
+            <label class="edit-mark" for="strength">Сила</label>
             <input id="strength" name="strength" type="number" min="1" required th:value="${form.strength}">
-            <label for="intellect">Интеллект</label>
+            <label class="edit-mark" for="intellect">Интеллект</label>
             <input id="intellect" name="intellect" type="number" min="1" required th:value="${form.intellect}">
-            <label for="damage">Урон</label>
+            <label class="edit-mark" for="damage">Урон</label>
             <input id="damage" name="damage" type="number" min="1" required th:value="${form.damage}">
-            <label for="durability">Стойкость</label>
+            <label class="edit-mark" for="durability">Стойкость</label>
             <input id="durability" name="durability" type="number" min="1" required th:value="${form.durability}">
-            <label for="imagePrompt">Промпт для генерации изображения</label>
+            <p class="lock-mark">Меткость считается из интеллекта, бонуса класса и скорости. Выносливость снижает входящий урон. Крит, расовые множители и открытие навыков по звёздам заданы в коде.</p>
+            <label class="edit-mark" for="imagePrompt">Промпт для генерации изображения</label>
             <textarea id="imagePrompt" name="imagePrompt" required th:text="${form.imagePrompt}"></textarea>
-            <label for="image">Изображение</label>
+            <label class="edit-mark" for="image">Изображение</label>
             <input id="image" name="image" type="file" accept=".png,.jpg,.jpeg,.webp">
             <p class="muted" th:if="${form.imageFile != null}" th:text="'Текущий файл: ' + ${form.imageFile}"></p>
-            <label><input type="checkbox" name="dropEnabled" value="true" th:checked="${form.id == null or form.dropEnabled}"> В пуле случайного выпадения</label>
-            <label><input type="checkbox" name="active" value="true" th:checked="${form.id == null or form.active}"> Карта активна</label>
+            <label class="edit-mark"><input type="checkbox" name="dropEnabled" value="true" th:checked="${form.id != null and form.dropEnabled}"> Выпадение</label>
+            <label class="edit-mark"><input type="checkbox" name="active" value="true" th:checked="${form.id == null or form.active}"> Карта активна</label>
             <div th:each="skill, stat : ${form.skills}">
                 <h3 th:text="'Навык ' + ${skill.slot}">Навык</h3>
                 <input type="hidden" th:name="'skills[' + ${stat.index} + '].slot'" th:value="${skill.slot}">
-                <label>Имя</label>
+                <input type="hidden" th:name="'skills[' + ${stat.index} + '].skillType'" th:value="${skill.skillType}">
+                <input type="hidden" th:name="'skills[' + ${stat.index} + '].effectKind'" th:value="${skill.effectKind}">
+                <p class="lock-mark" th:text="${skill.effectKind} + ' · механика навыка задана в коде'">механика</p>
+                <label class="edit-mark">Имя</label>
                 <input th:name="'skills[' + ${stat.index} + '].name'" required th:value="${skill.name}">
-                <label>Тип</label>
-                <select th:name="'skills[' + ${stat.index} + '].skillType'">
-                    <option value="ATTACK" th:selected="${skill.skillType == 'ATTACK'}">Удар</option>
-                    <option value="HEAL" th:selected="${skill.skillType == 'HEAL'}">Лечение</option>
-                    <option value="CURSE" th:selected="${skill.skillType == 'CURSE'}">Проклятие</option>
-                </select>
-                <label>Сила</label>
+                <label class="edit-mark">Сила</label>
                 <input type="number" min="1" th:name="'skills[' + ${stat.index} + '].power'" th:value="${skill.power}">
-                <label>Ходов проклятия</label>
+                <label class="edit-mark">Ходов</label>
                 <input type="number" min="0" th:name="'skills[' + ${stat.index} + '].durationTurns'" th:value="${skill.durationTurns}">
-                <label>Что делает навык: урон от-до, лечение, ослабление, тлен, длительность</label>
+                <label class="edit-mark">Мана</label>
+                <input type="number" min="1" th:name="'skills[' + ${stat.index} + '].manaCost'" th:value="${skill.manaCost}">
+                <label class="edit-mark">Описание навыка</label>
                 <input th:name="'skills[' + ${stat.index} + '].description'" required th:value="${skill.description}">
             </div>
             <button type="submit">Сохранить в базу</button>

@@ -1,32 +1,36 @@
 <!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Выбор колоды')}"></head>
-<body>
+<body class="world">
 <div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
-<main class="wrap stack deck-page">
-    <section class="hero">
-        <h1>Выбор колоды</h1>
-        <p class="lead">Перед боем разложите 5 карт на стол. Расы можно смешивать, первое место станет главным героем. Совпадения рас дают бонусы в бою.</p>
-        <ul class="combo-lines" th:if="${comboLines != null and !comboLines.isEmpty()}">
-            <li th:each="line : ${comboLines}" th:text="${line}">Бонус</li>
-        </ul>
+<main class="wrap world-main">
+    <header class="world-bar">
+        <div class="world-actions">
+            <h1>Выбор колоды</h1>
+            <p class="lead">Перед боем разложите 5 героев. С собой можно взять до 10 заклинаний.</p>
+        </div>
+        <div th:replace="~{fragments/world-nav :: nav('battle')}"></div>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
         <div class="alert ok" th:if="${activeBattleId != null}">
             Бой уже идёт.
             <a class="button" th:href="@{'/cards/battle/' + ${activeBattleId}}" target="cruel-world-battle">Открыть окно боя</a>
         </div>
+    </header>
+    <section class="world-fill plain">
         <div th:replace="~{fragments/deck-builder :: builder(@{/cards/battle/deck}, 'Сохранить колоду и искать бой')}"></div>
-        <p><a th:href="@{/cards/deck}">Настроить колоду отдельно</a> · <a th:href="@{/cards}">К коллекции</a></p>
+        <div></div>
     </section>
 </main>
-<div th:replace="~{fragments/layout :: footer}"></div>
 <script th:inline="javascript">
     window.deckBuilder = {
         cards: [[${collection}]],
-        deckIds: [[${deck.![playerCardId]}]]
+        deckIds: [[${deck.![playerCardId]}]],
+        spells: [[${spells}]],
+        spellDeckIds: [[${spellDeck.![playerSpellId]}]]
     };
 </script>
+<script th:src="@{/js/world.js}"></script>
 <script th:src="@{/js/deck-builder.js}"></script>
 </body>
 </html>

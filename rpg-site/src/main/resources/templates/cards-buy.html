@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Этот жестокий мир')}"></head>
-<body>
+<body class="world">
 <div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
-<main class="wrap stack">
-    <section class="hero">
+<main class="wrap world-main">
+    <header class="world-bar">
         <p class="eyebrow">Карточная игра</p>
         <h1>Этот жестокий мир</h1>
         <p class="lead">Доступ открывается один раз. После оплаты больше никогда не платите за вход в эту игру.</p>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
+    </header>
+    <section class="world-fill">
         <div class="grid">
             <article class="panel plan" th:each="product : ${products}">
                 <h3 th:text="${product.title}">Этот жестокий мир</h3>
@@ -20,8 +22,8 @@
                 </form>
             </article>
         </div>
+        <div class="world-pager"><span>Покупка открывает игру навсегда.</span></div>
     </section>
 </main>
-<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

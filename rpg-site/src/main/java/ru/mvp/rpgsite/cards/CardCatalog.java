@@ -24,6 +24,9 @@ public class CardCatalog {
     @Column(name = "race_code", nullable = false, length = 16)
     private String raceCode;
 
+    @Column(name = "class_code", nullable = false, length = 16)
+    private String classCode = "WARRIOR";
+
     @Column(nullable = false, length = 80)
     private String name;
 
@@ -46,7 +49,7 @@ public class CardCatalog {
     private int durability;
 
     @Column(name = "drop_enabled", nullable = false)
-    private boolean dropEnabled = true;
+    private boolean dropEnabled = false;
 
     @Column(name = "image_file", length = 120)
     private String imageFile;
@@ -80,6 +83,8 @@ public class CardCatalog {
     public void setCode(String code) { this.code = code; }
     public String getRaceCode() { return raceCode; }
     public void setRaceCode(String raceCode) { this.raceCode = raceCode; }
+    public String getClassCode() { return classCode; }
+    public void setClassCode(String classCode) { this.classCode = classCode; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getDescription() { return description; }
