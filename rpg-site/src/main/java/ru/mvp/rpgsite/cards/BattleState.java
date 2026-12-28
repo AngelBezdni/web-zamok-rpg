@@ -1,0 +1,114 @@
+package ru.mvp.rpgsite.cards;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class BattleState {
+
+    public Side p1 = new Side();
+    public Side p2 = new Side();
+    public List<String> log = new ArrayList<>();
+    public int round = 1;
+
+    public Side sideOf(Long userId) {
+        if (p1.userId != null && p1.userId.equals(userId)) {
+            return p1;
+        }
+        return p2;
+    }
+
+    public Side opponentOf(Long userId) {
+        return sideOf(userId) == p1 ? p2 : p1;
+    }
+
+    public static class Side {
+        public Long userId;
+        public String username;
+        public Long heroCardId;
+        public int mana;
+        public int maxMana = 10;
+        public List<Fighter> board = new ArrayList<>();
+        public List<Fighter> reserve = new ArrayList<>();
+        public List<Fighter> fallen = new ArrayList<>();
+        public List<String> comboNotes = new ArrayList<>();
+
+        public boolean empty() {
+            return living(board).isEmpty() && reserve.isEmpty();
+        }
+
+        public Fighter hero() {
+            for (Fighter fighter : all()) {
+                if (fighter.playerCardId.equals(heroCardId)) {
+                    return fighter;
+                }
+            }
+            return board.isEmpty() ? null : board.get(0);
+        }
+
+        public List<Fighter> all() {
+            List<Fighter> all = new ArrayList<>();
+            all.addAll(board);
+            all.addAll(reserve);
+            all.addAll(fallen);
+            return all;
+        }
+
+        public Fighter boardCard(int slot) {
+            if (slot < 0 || slot >= board.size()) {
+                return null;
+            }
+            return board.get(slot);
+        }
+    }
+
+    public static class Fighter {
+        public Long playerCardId;
+        public Long catalogId;
+        public String name;
+        public String raceCode;
+        public String raceName;
+        public String rarity;
+        public String description;
+        public int stars;
+        public int strength;
+        public int intellect;
+        public int damage;
+        public int hp;
+        public int maxHp;
+        public int accuracy;
+        public int missChance;
+        public int attackMin;
+        public int attackMax;
+        public int mana;
+        public int maxMana = 10;
+        public boolean hero;
+        public int bladeRank;
+        public int wardRank;
+        public int willRank;
+        public String imageUrl;
+        public List<SkillView> skills = new ArrayList<>();
+        public List<Curse> curses = new ArrayList<>();
+    }
+
+    public static class SkillView {
+        public int slot;
+        public String name;
+        public String skillType;
+        public int power;
+        public int durationTurns;
+        public String description;
+        public String effect;
+        public int manaCost;
+    }
+
+    public static class Curse {
+        public String name;
+        public String kind;
+        public int power;
+        public int turnsLeft;
+    }
+
+    public static List<Fighter> living(List<Fighter> cards) {
+        return cards.stream().filter(card -> card.hp > 0).toList();
+    }
+}

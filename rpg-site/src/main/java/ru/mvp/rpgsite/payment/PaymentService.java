@@ -10,7 +10,9 @@ import ru.mvp.rpgsite.common.BusinessException;
 import ru.mvp.rpgsite.config.AppProperties;
 import ru.mvp.rpgsite.payment.alfa.AlfaBankClient;
 import ru.mvp.rpgsite.payment.alfa.AlfaCallbackChecksum;
+import ru.mvp.rpgsite.cards.CardGameService;
 import ru.mvp.rpgsite.user.UserAccount;
+import ru.mvp.rpgsite.user.UserAccountRepository;
 
 @Service
 public class PaymentService {
@@ -21,6 +23,8 @@ public class PaymentService {
     private final TurnService turns;
     private final AlfaBankClient alfa;
     private final AppProperties properties;
+    private final CardGameService cardGame;
+    private final UserAccountRepository users;
 
     public PaymentService(
             ProductRepository products,
@@ -28,7 +32,9 @@ public class PaymentService {
             SubscriptionService subscriptions,
             TurnService turns,
             AlfaBankClient alfa,
-            AppProperties properties
+            AppProperties properties,
+            CardGameService cardGame,
+            UserAccountRepository users
     ) {
         this.products = products;
         this.orders = orders;
@@ -36,6 +42,8 @@ public class PaymentService {
         this.turns = turns;
         this.alfa = alfa;
         this.properties = properties;
+        this.cardGame = cardGame;
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
@@ -50,7 +58,12 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public List<Product> turnPackCatalog() {
-        return products.findByActiveTrueAndSubscriptionFalseOrderBySortOrderAsc();
+        return products.findByActiveTrueAndSubscriptionFalseAndTurnsGrantedGreaterThanOrderBySortOrderAsc(0);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Product> cardGameCatalog() {
+        return products.findByActiveTrueAndGrantsCardAccessTrueOrderBySortOrderAsc();
     }
 
     @Transactional(readOnly = true)
@@ -62,6 +75,9 @@ public class PaymentService {
     public PaymentOrder createOrder(UserAccount user, String productCode) {
         Product product = products.findByCodeAndActiveTrue(productCode)
                 .orElseThrow(() -> new BusinessException("Товар недоступен."));
+        if (product.isGrantsCardAccess() && user.isCardGameAccess()) {
+            throw new BusinessException("Доступ к «Этому жестокому миру» уже куплен. Повторно платить не нужно.");
+        }
         PaymentOrder order = new PaymentOrder();
         order.setPublicId(UUID.randomUUID().toString());
         order.setUser(user);
@@ -283,6 +299,11 @@ public class PaymentService {
             int balanceAfter = turns.grant(order.getUser(), order.getProduct().getTurnsGranted());
             order.setTurnsAdded(order.getProduct().getTurnsGranted());
             order.setTurnsBalanceAfter(balanceAfter);
+        }
+        if (order.getProduct().isGrantsCardAccess()) {
+            UserAccount buyer = users.findByIdForUpdate(order.getUser().getId())
+                    .orElse(order.getUser());
+            cardGame.grantAccess(buyer);
         }
         return orders.save(order);
     }

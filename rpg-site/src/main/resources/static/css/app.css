@@ -87,6 +87,10 @@ a:hover { text-decoration: underline; }
     margin: 0 auto;
 }
 
+.deck-page.wrap {
+    width: min(1280px, calc(100% - 32px));
+}
+
 .top {
     border-bottom: 1px solid var(--line);
     background: rgba(10, 8, 16, 0.72);
@@ -164,6 +168,22 @@ main { padding: 32px 0 64px; }
 
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
+.skill-tree {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.tree-branch {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    background: rgba(10, 8, 16, 0.55);
+}
+
+.tree-branch li { color: var(--muted); margin: 0 0 8px; }
+.tree-branch li.open { color: var(--ink); }
+
 .hero-art {
     display: flex;
     justify-content: flex-end;
@@ -239,7 +259,7 @@ label {
     color: var(--muted);
 }
 
-input {
+input, select, textarea {
     width: 100%;
     padding: 11px 12px;
     border-radius: 10px;
@@ -248,6 +268,265 @@ input {
     color: var(--ink);
     font: inherit;
 }
+
+textarea { min-height: 90px; }
+
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.game-card, .fighter, .hero-banner-card {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    background: rgba(10, 8, 16, 0.55);
+}
+
+.game-card img, .card-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    object-position: center;
+    background: rgba(8, 6, 12, 0.8);
+    border-radius: 12px;
+}
+
+.hero-pair, .battle-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.fighter {
+    text-align: left;
+    color: var(--ink);
+    background: rgba(18, 13, 28, 0.9);
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    border-radius: 16px;
+}
+
+.fighter.selected { outline: 2px solid var(--brass); outline-offset: 1px; }
+
+.deck-builder { display: grid; gap: 22px; margin-top: 18px; }
+
+.deck-table,
+.deck-pool-wrap {
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px;
+    background: rgba(10, 8, 16, 0.55);
+}
+
+.deck-slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.deck-pool {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.deck-slot,
+.deck-card {
+    margin: 0;
+    width: 100%;
+    min-height: 210px;
+    padding: 10px;
+    border-radius: 16px;
+    text-align: left;
+    color: var(--ink);
+    background: rgba(18, 13, 28, 0.9);
+    display: grid;
+    align-content: start;
+    gap: 6px;
+}
+
+.deck-slot {
+    border: 1px dashed rgba(214, 184, 122, 0.45);
+    background: rgba(12, 10, 18, 0.45);
+}
+
+.deck-slot.filled,
+.deck-card { border-width: 3px; border-style: solid; }
+
+.deck-slot.hero-slot { box-shadow: inset 0 0 0 1px rgba(224, 184, 106, 0.35); }
+.deck-slot.drop-ready,
+.deck-card.selected { outline: 2px solid var(--brass); outline-offset: 1px; }
+
+.deck-slot img,
+.deck-card img {
+    display: block;
+    width: 100%;
+    height: 150px;
+    object-fit: contain;
+    object-position: center;
+    background: rgba(8, 6, 12, 0.8);
+    border-radius: 10px;
+}
+
+.slot-label {
+    color: var(--brass);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.slot-empty { color: var(--muted); }
+
+.deck-card span,
+.deck-slot span { color: var(--muted); font-size: 0.82rem; }
+
+@media (max-width: 980px) {
+    .deck-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.combo-lines,
+.deck-combo ul {
+    margin: 10px 0 0;
+    padding-left: 18px;
+}
+
+.deck-combo {
+    margin-top: 14px;
+}
+
+.deck-combo h3 { margin: 0 0 6px; }
+
+.deck-inspect {
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    background: rgba(8, 6, 12, 0.45);
+}
+
+.deck-inspect h3 { margin: 0 0 8px; }
+
+.deck-inspect-card {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.deck-inspect-card img {
+    width: 92px;
+    height: 120px;
+    object-fit: contain;
+    background: rgba(8, 6, 12, 0.8);
+    border-radius: 10px;
+}
+
+.deck-inspect-stats,
+.deck-inspect-skills {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.deck-inspect-skills li { margin-top: 8px; }
+
+.deck-inspect-skills span { display: block; }
+
+.card-upgrade {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.card-upgrade form { margin-top: 8px; }
+
+.skill-list { padding-left: 18px; }
+
+.skill-open,
+.skill-open strong,
+.skill-open span,
+.skill-open div {
+    color: #8fdf8a;
+}
+
+.skill-locked,
+.skill-locked strong,
+.skill-locked span,
+.skill-locked div {
+    color: #f0d36a;
+}
+
+.deck-inspect .secondary { margin-top: 10px; }
+
+.deck-card.inspected,
+.deck-slot.inspected { outline: 2px solid #f0cc84; outline-offset: 1px; }
+
+@media (max-width: 720px) {
+    .deck-inspect-card { grid-template-columns: 1fr; }
+}
+
+.hero-chip {
+    display: inline-block;
+    padding: 10px 12px;
+}
+
+.game-card,
+.deck-card,
+.deck-slot.filled,
+.fighter,
+.portrait,
+.hero-chip {
+    border-width: 3px;
+    border-style: solid;
+}
+
+.rarity-RARE,
+.deck-slot.filled.rarity-RARE {
+    border-color: #ff8ec8;
+    box-shadow: 0 0 12px rgba(255, 142, 200, 0.45);
+}
+
+.rarity-EPIC,
+.deck-slot.filled.rarity-EPIC {
+    border-color: #e8a36a;
+    box-shadow: 0 0 14px rgba(232, 163, 106, 0.55);
+}
+
+.rarity-LEGENDARY,
+.deck-slot.filled.rarity-LEGENDARY {
+    border-color: #ffe08a;
+    box-shadow: 0 0 16px rgba(255, 214, 90, 0.85), 0 0 28px rgba(255, 196, 60, 0.45);
+    animation: gold-frame 1.8s ease-in-out infinite;
+}
+
+.race-VAMPIRE { background: linear-gradient(180deg, #4a1220, #16080e); }
+.race-DEMON { background: linear-gradient(180deg, #5a1c0c, #1a0a08); }
+.race-WEREWOLF { background: linear-gradient(180deg, #2a3344, #10141c); }
+.race-ORC { background: linear-gradient(180deg, #2d4318, #10160c); }
+.race-HUMAN { background: linear-gradient(180deg, #2a3d58, #101722); }
+.race-ELF { background: linear-gradient(180deg, #1d4a32, #0c1812); }
+.race-UNDEAD { background: linear-gradient(180deg, #3a4034, #141612); }
+.race-ANGEL { background: linear-gradient(180deg, #4a4630, #1a1810); }
+.race-DRAGON { background: linear-gradient(180deg, #5a3210, #1c1008); }
+.race-FAIRY { background: linear-gradient(180deg, #4a2858, #180e1c); }
+.race-KITSUNE { background: linear-gradient(180deg, #5a3018, #1c100c); }
+.race-GOLEM { background: linear-gradient(180deg, #3a3a3e, #141416); }
+
+@keyframes gold-frame {
+    0%, 100% { box-shadow: 0 0 10px #ffe08a, 0 0 22px rgba(255, 196, 60, 0.55); }
+    50% { box-shadow: 0 0 20px #fff4c8, 0 0 34px rgba(255, 214, 90, 0.95); }
+}
+.fighter.dead { opacity: 0.45; }
+.curse { color: #f0c2ba; font-size: 0.85rem; }
+.action-bar { display: grid; gap: 10px; }
 
 button, .button {
     display: inline-block;
@@ -386,7 +665,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .scene-castle, .scene-dungeon, .mist, .spark, .hero-char, .plan {
+    .scene-castle, .scene-dungeon, .mist, .spark, .hero-char, .plan, .rarity-LEGENDARY {
         animation: none;
         transition: none;
     }

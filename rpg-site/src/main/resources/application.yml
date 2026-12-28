@@ -29,6 +29,10 @@ spring:
     enabled: true
   thymeleaf:
     cache: false
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 8MB
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}

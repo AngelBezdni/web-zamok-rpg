@@ -88,6 +88,7 @@
                     <th>Роль</th>
                     <th>Подписка</th>
                     <th>Пакеты ходов</th>
+                    <th>Этот жестокий мир</th>
                     <th>Создан</th>
                 </tr>
                 </thead>
@@ -114,6 +115,7 @@
                              th:text="'покупка ' + ${#temporals.format(row.subscriptionPurchasedAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}"></div>
                     </td>
                     <td th:text="${row.turnsBalance}">0</td>
+                    <td th:text="${row.cardGameAccess} ? 'открыт' : 'нет'">нет</td>
                     <td th:text="${#temporals.format(row.createdAt.atZone(T(java.time.ZoneId).of('Europe/Moscow')), 'dd.MM.yyyy HH:mm')}">дата</td>
                 </tr>
                 </tbody>
@@ -156,8 +158,9 @@
     </section>
 
     <section class="card">
+        <p><a class="button" th:href="@{/admin/cards}">Карты «Этого жестокого мира»</a></p>
         <h2>Цены тарифов</h2>
-        <p class="muted">Администратор задаёт цену для дня, месяца, года и пакетов ходов.</p>
+        <p class="muted">Администратор задаёт цену для дня, месяца, года, пакетов ходов и разового доступа к карточной игре.</p>
         <div class="grid">
             <article class="panel" th:each="product : ${dashboard.products}">
                 <h3 th:text="${product.title}">Тариф</h3>

@@ -43,4 +43,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     long countByCanAssignAdminsTrue();
 
     List<UserAccount> findByRoleOrderByUsernameAsc(String role);
+
+    List<UserAccount> findByCardGameAccessTrue();
 }

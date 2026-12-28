@@ -45,6 +45,9 @@ public class Product {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
+    @Column(name = "grants_card_access", nullable = false)
+    private boolean grantsCardAccess;
+
     public Long getId() {
         return id;
     }
@@ -91,5 +94,9 @@ public class Product {
 
     public int getSortOrder() {
         return sortOrder;
+    }
+
+    public boolean isGrantsCardAccess() {
+        return grantsCardAccess;
     }
 }

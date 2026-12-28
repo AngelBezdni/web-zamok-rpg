@@ -48,6 +48,17 @@
         </div>
     </section>
     <section class="card">
+        <h2>Этот жестокий мир</h2>
+        <p class="muted">Карточная игра с рейтингом. Один раз покупаете доступ и больше за вход не платите.</p>
+        <div class="grid">
+            <article class="panel plan" th:each="product : ${cardGames}">
+                <h3 th:text="${product.title}">Этот жестокий мир</h3>
+                <p class="muted" th:text="${product.description}">Описание</p>
+                <div class="price" th:text="${product.priceRub} + ' ₽'">500 ₽</div>
+            </article>
+        </div>
+    </section>
+    <section class="card">
         <h2>Пакеты ходов</h2>
         <p class="muted">Пакет даёт фиксированное число ходов и покупается отдельно, без подписки.</p>
         <div class="grid">

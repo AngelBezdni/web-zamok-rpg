@@ -21,6 +21,7 @@ public class HomeController {
     public String home(Model model) {
         model.addAttribute("products", payments.subscriptionCatalog());
         model.addAttribute("turnPacks", payments.turnPackCatalog());
+        model.addAttribute("cardGames", payments.cardGameCatalog());
         model.addAttribute("botUrl", properties.getTelegram().botUrl());
         return "index";
     }

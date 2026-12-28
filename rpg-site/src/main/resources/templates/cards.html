@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Этот жестокий мир')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Этот жестокий мир</h1>
+        <p class="lead">Каждая карта копит свою манну. На 1★ открыт 1 навык, каждая звезда открывает ещё один. Уровень карты растёт от лишних копий или от побед этой карты. У главного героя отдельное дерево навыков.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p>Рейтинг: <strong th:text="${rating.rating}">1000</strong>
+            · победы <strong th:text="${rating.wins}">0</strong>
+            · поражения <strong th:text="${rating.losses}">0</strong>
+            · очки героя <strong th:text="${hero.skillPoints}">1</strong></p>
+        <p class="hero-actions">
+            <a class="button" th:href="@{/cards/hero}">Главный герой</a>
+            <a class="button" th:href="@{/cards/deck}">Колода</a>
+            <a class="button" th:href="@{/cards/battle}">В бой</a>
+            <a class="button secondary" th:href="@{/cards/rating}">Рейтинг</a>
+        </p>
+        <p class="muted" th:if="${!deckReady}">Перед боем соберите колоду из 5 карт.</p>
+    </section>
+    <section class="card">
+        <h2>Коллекция</h2>
+        <div class="card-grid">
+            <article class="game-card" th:each="card : ${cards}" th:classappend="' rarity-' + ${card.rarity} + ' race-' + ${card.raceCode}">
+                <img th:if="${card.imageUrl != null}" th:src="${card.imageUrl}" th:alt="${card.name}">
+                <p class="eyebrow" th:text="${card.raceName} + ' · ' + ${card.rarityLabel}">Раса</p>
+                <h3 th:text="${card.name}">Имя</h3>
+                <p class="muted" th:text="${card.description}">Описание</p>
+                <p class="small" th:text="'Сила ' + ${card.strength} + ' · интеллект ' + ${card.intellect} + ' · урон ' + ${card.damage} + ' · стойкость ' + ${card.durability}"></p>
+                <p class="small" th:text="'Меткость ' + ${card.accuracy} + '% · шанс промаха ' + ${card.missChance} + '%'"></p>
+                <p class="small" th:text="${card.stars} + '★ · копий ' + ${card.copies} + ' · навыков ' + ${card.openSkills} + '/5'"></p>
+                <ul class="small skill-list">
+                    <li th:each="skill : ${card.skills}" th:class="${skill.open} ? 'skill-open' : 'skill-locked'">
+                        <strong th:text="${skill.name}">Навык</strong>
+                        <span th:if="${!skill.open}" th:text="' · откроется на ' + ${skill.slot} + '★'"></span>
+                        <div th:text="${skill.effect}">Эффект</div>
+                    </li>
+                </ul>
+                <div th:replace="~{fragments/card-upgrade :: box(${card})}"></div>
+                <p><a th:href="@{'/cards/' + ${card.playerCardId}}">Открыть карту</a></p>
+            </article>
+        </div>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

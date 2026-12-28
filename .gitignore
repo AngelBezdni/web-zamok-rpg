@@ -7,5 +7,7 @@
 **/.project
 **/.settings/
 **/mail-outbox.log
+**/card-images/*
+!**/card-images/.gitkeep
 **/application-local.yml
 **/.mvn/wrapper/maven-wrapper.jar

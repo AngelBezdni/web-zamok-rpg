@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Рейтинг')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Рейтинг</h1>
+        <p class="lead">После победы рейтинг растёт, после поражения падает.</p>
+    </section>
+    <section class="card">
+        <h2>Игроки</h2>
+        <table>
+            <thead><tr><th>Игрок</th><th>Рейтинг</th><th>Победы</th><th>Поражения</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${players}">
+                <td th:text="${row.username}">login</td>
+                <td th:text="${row.rating}">1000</td>
+                <td th:text="${row.wins}">0</td>
+                <td th:text="${row.losses}">0</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+    <section class="card">
+        <h2>Персонажи</h2>
+        <table>
+            <thead><tr><th>Владелец</th><th>Герой</th><th>Раса</th><th>Звёзды</th><th>Рейтинг</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${cards}">
+                <td th:text="${row.username}">login</td>
+                <td th:text="${row.name}">Герой</td>
+                <td th:text="${row.raceName}">Раса</td>
+                <td th:text="${row.stars} + '★'">1</td>
+                <td th:text="${row.rating}">0</td>
+            </tr>
+            </tbody>
+        </table>
+        <p><a th:href="@{/cards}">К коллекции</a></p>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

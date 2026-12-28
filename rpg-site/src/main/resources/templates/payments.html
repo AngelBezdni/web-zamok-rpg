@@ -28,6 +28,27 @@
         </p>
         <p th:if="${subscriptionActive}">Ходы по подписке: <strong>без ограничений</strong></p>
         <p>Ходы из пакетов: <strong th:text="${turnsBalance}">0</strong></p>
+        <p>Этот жестокий мир:
+            <strong th:if="${cardGameAccess}">доступ открыт навсегда</strong>
+            <strong th:if="${!cardGameAccess}">доступ не куплен</strong>
+        </p>
+    </section>
+
+    <section class="card">
+        <h2>Этот жестокий мир</h2>
+        <p class="muted">Разовый доступ к карточной игре. После покупки повторно платить за вход не нужно.</p>
+        <div class="grid">
+            <article class="panel plan" th:each="product : ${cardGames}">
+                <h3 th:text="${product.title}">Этот жестокий мир</h3>
+                <p class="muted" th:text="${product.description}">Описание</p>
+                <div class="price" th:text="${product.priceRub} + ' ₽'">500</div>
+                <form th:if="${!cardGameAccess}" th:action="@{/profile/payments}" method="post">
+                    <input type="hidden" name="productCode" th:value="${product.code}">
+                    <button type="submit">Оплатить картой</button>
+                </form>
+                <p th:if="${cardGameAccess}"><a th:href="@{/cards}">Открыть игру</a></p>
+            </article>
+        </div>
     </section>
 
     <section class="card">

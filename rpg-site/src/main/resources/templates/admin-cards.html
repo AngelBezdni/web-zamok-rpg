@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Карты')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('admin')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Карты «Этого жестокого мира»</h1>
+        <p class="lead">Добавляйте персонажей в базу. Карты с включённым пулом выпадают случайно после победы.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p class="hero-actions">
+            <a class="button" th:href="@{/admin/cards/new}">Новая карта</a>
+        </p>
+        <form th:action="@{/admin/cards/sync-images}" method="post">
+            <button class="secondary" type="submit">Подхватить изображения из папки</button>
+        </form>
+        <p class="muted">Файлы кладите в <code>C:\MVP\rpg-site\card-images</code> по списку из <code>C:\MVP\md\karty-izobrazheniya.md</code>.</p>
+    </section>
+    <section class="card">
+        <table>
+            <thead>
+            <tr><th>Герой</th><th>Раса</th><th>Редкость</th><th>Пул</th><th>Файл</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="card : ${cards}">
+                <td th:text="${card.name}">Герой</td>
+                <td th:text="${card.raceCode}">RACE</td>
+                <td th:text="${card.rarity}">RARE</td>
+                <td th:text="${card.dropEnabled} ? 'да' : 'нет'">да</td>
+                <td th:text="${card.imageFile == null} ? 'нет' : ${card.imageFile}">нет</td>
+                <td><a th:href="@{'/admin/cards/' + ${card.id}}">Править</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

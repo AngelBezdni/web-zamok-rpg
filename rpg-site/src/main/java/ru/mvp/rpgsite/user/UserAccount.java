@@ -45,6 +45,9 @@ public class UserAccount {
     @Column(name = "turns_balance", nullable = false)
     private int turnsBalance;
 
+    @Column(name = "card_game_access", nullable = false)
+    private boolean cardGameAccess;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -141,6 +144,14 @@ public class UserAccount {
 
     public void setTurnsBalance(int turnsBalance) {
         this.turnsBalance = turnsBalance;
+    }
+
+    public boolean isCardGameAccess() {
+        return cardGameAccess;
+    }
+
+    public void setCardGameAccess(boolean cardGameAccess) {
+        this.cardGameAccess = cardGameAccess;
     }
 
     public Instant getCreatedAt() {

@@ -12,6 +12,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByActiveTrueAndSubscriptionFalseOrderBySortOrderAsc();
 
+    List<Product> findByActiveTrueAndSubscriptionFalseAndTurnsGrantedGreaterThanOrderBySortOrderAsc(int turnsGranted);
+
+    List<Product> findByActiveTrueAndGrantsCardAccessTrueOrderBySortOrderAsc();
+
     Optional<Product> findByCodeAndActiveTrue(String code);
 
     Optional<Product> findByCode(String code);

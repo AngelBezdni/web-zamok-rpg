@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="card-upgrade" th:fragment="box (card)">
+    <p class="small" th:text="'Уровень ' + ${card.stars} + '★ · открыто навыков ' + ${card.openSkills} + ' из 5 · побед карты ' + ${card.wins}">Уровень</p>
+    <div th:if="${card.stars < 5}">
+        <p class="muted small" th:text="'До ' + (${card.stars} + 1) + '★: сложить ' + ${card.mergeCostText} + ' (есть ' + ${card.copies} + ') или набрать ' + ${card.winsNeededText} + ' этой карты (сейчас ' + ${card.wins} + ')'"></p>
+        <form th:if="${card.canMerge}" th:action="@{'/cards/' + ${card.playerCardId} + '/merge'}" method="post">
+            <button type="submit" th:text="'Сложить ' + ${card.mergeCostText}">Сложить копии</button>
+        </form>
+        <form th:if="${card.canTrain}" th:action="@{'/cards/' + ${card.playerCardId} + '/train'}" method="post">
+            <button type="submit" th:text="'Повысить уровень за ' + ${card.winsNeededText}">Повысить уровень</button>
+        </form>
+        <p class="muted small" th:if="${!card.canMerge and !card.canTrain}">Пока не хватает копий и побед. Победа в бою засчитывается картам колоды.</p>
+    </div>
+    <p class="muted small" th:if="${card.stars >= 5}">Карта прокачана до 5★. Открыты все 5 навыков.</p>
+</div>
+</body>
+</html>

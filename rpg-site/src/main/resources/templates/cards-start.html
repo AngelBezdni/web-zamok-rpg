@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Этот жестокий мир')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Этот жестокий мир</h1>
+        <p class="lead">Выберите стартовую расу и получите 8 карт этой расы. Дальше после побед могут выпадать персонажи любых рас. Боевую колоду из 5 карт можно собрать из разных рас, первая карта станет главным героем.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <form th:action="@{/cards/start}" method="post">
+            <label for="raceCode">Стартовая раса</label>
+            <select id="raceCode" name="raceCode" required>
+                <option th:each="race : ${races}" th:value="${race.code}" th:text="${race.name} + ' · ' + ${race.style}">Раса</option>
+            </select>
+            <button type="submit">Получить стартовые карты</button>
+        </form>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

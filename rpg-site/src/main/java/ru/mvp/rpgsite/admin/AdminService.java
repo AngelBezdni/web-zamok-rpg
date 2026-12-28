@@ -63,7 +63,8 @@ public class AdminService {
                     subscription == null ? null : subscription.getStartsAt(),
                     subscription == null ? null : subscription.getPurchasedAt(),
                     subscription == null ? null : subscription.getExpiresAt(),
-                    user.getTurnsBalance()
+                    user.getTurnsBalance(),
+                    user.isCardGameAccess()
             ));
         }
         return new Dashboard(
@@ -156,7 +157,8 @@ public class AdminService {
             Instant subscriptionStartsAt,
             Instant subscriptionPurchasedAt,
             Instant subscriptionExpiresAt,
-            int turnsBalance
+            int turnsBalance,
+            boolean cardGameAccess
     ) {
     }
 

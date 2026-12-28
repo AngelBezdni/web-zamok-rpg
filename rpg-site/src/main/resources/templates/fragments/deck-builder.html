@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<form class="deck-builder" th:fragment="builder (action, submitLabel)" th:action="${action}" method="post">
+    <div class="deck-table">
+        <h2>Боевой стол</h2>
+        <p class="muted">Перенесите 5 карт на стол. Расы можно смешивать. Первое место — главный герой. На 1★ у карты открыт 1 навык. Наведите или нажмите карту, чтобы увидеть навыки. Карту со стола можно вернуть кнопкой в панели навыков или перетащить обратно в коллекцию.</p>
+        <div class="deck-slots" id="deckSlots"></div>
+        <div class="deck-inspect" id="deckInspect">
+            <h3>Навыки карты</h3>
+            <p class="muted">Наведите курсор или нажмите карту, чтобы сравнить умения перед выбором в колоду.</p>
+        </div>
+        <div class="deck-combo" id="deckCombo">
+            <h3>Бонусы колоды</h3>
+            <ul id="deckComboLines"></ul>
+            <p class="muted">2 карты одной расы: этим картам +1 стойкость. 3 карты: +1 урон и +2 стойкости. 4 карты: +1 сила, +2 урона, +3 стойкости. 5 карт одной расы: +2 силы, +3 урона, +4 стойкости, +1 стартовой манны. 3 разные расы: всем +1 интеллект. 4 разные расы: всем +1 интеллект и +1 стартовой манны. 5 разных рас: всем +2 интеллекта, +1 урона, +1 стартовой манны.</p>
+        </div>
+    </div>
+    <div class="deck-pool-wrap">
+        <h2>Карты коллекции</h2>
+        <p class="muted">Наведите или нажмите карту, чтобы увидеть навыки, затем положите её на свободное место или перетащите на стол.</p>
+        <div class="deck-pool" id="deckPool"></div>
+    </div>
+    <div id="deckInputs"></div>
+    <button type="submit" id="deckSave" disabled th:text="${submitLabel}">Сохранить колоду</button>
+</form>
+</body>
+</html>

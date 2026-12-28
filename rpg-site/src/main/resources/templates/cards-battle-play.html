@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Бой · Этот жестокий мир</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/battle.css}">
+</head>
+<body class="battle-window" th:attr="data-battle=${battle.publicId}">
+<div class="arena-map" aria-hidden="true">
+    <div class="arena-sky"></div>
+    <div class="arena-ridge"></div>
+    <div class="arena-ground"></div>
+    <div class="arena-fog fog-a"></div>
+    <div class="arena-fog fog-b"></div>
+    <div class="arena-ember ember-a"></div>
+    <div class="arena-ember ember-b"></div>
+    <div class="arena-ember ember-c"></div>
+</div>
+<header class="battle-top">
+    <div>
+        <p class="eyebrow">Этот жестокий мир</p>
+        <h1>Арена боя</h1>
+    </div>
+    <div class="battle-clock" id="clock">
+        <span id="turnLabel">Ход</span>
+        <strong id="timer">02:00</strong>
+    </div>
+    <button class="secondary" type="button" id="surrender">Сдаться</button>
+</header>
+<p class="battle-error" id="error" th:if="${error}" th:text="${error}"></p>
+<p class="battle-error" id="liveError" hidden></p>
+
+<section class="hero-stage">
+    <article class="portrait me-hero" id="myHero" th:classappend="${myHero != null} ? ' rarity-' + ${myHero.rarity} + ' race-' + ${myHero.raceCode}">
+        <p class="eyebrow">Ваш главный герой</p>
+        <img class="portrait-art" th:if="${myHero != null and myHero.imageUrl != null}" th:src="${myHero.imageUrl}" th:alt="${myHero.name}">
+        <h2 th:text="${myHero != null ? myHero.name : 'Герой'}">Герой</h2>
+        <p class="muted" th:if="${myHero != null}" th:text="${myHero.raceName} + ' · ' + ${myHero.rarity}">Раса</p>
+        <p class="hp" th:if="${myHero != null}" th:text="'Стойкость ' + ${myHero.hp} + ' / ' + ${myHero.maxHp}"></p>
+        <p class="mana" id="myMana" th:text="${myHero != null ? 'Манна героя ' + myHero.mana + ' / ' + myHero.maxMana : 'Манна'}">Манна</p>
+    </article>
+    <div class="versus" id="versus">VS</div>
+    <article class="portrait enemy-hero" id="enemyHero" th:classappend="${enemyHero != null} ? ' rarity-' + ${enemyHero.rarity} + ' race-' + ${enemyHero.raceCode}">
+        <p class="eyebrow">Герой соперника</p>
+        <img class="portrait-art" th:if="${enemyHero != null and enemyHero.imageUrl != null}" th:src="${enemyHero.imageUrl}" th:alt="${enemyHero.name}">
+        <h2 th:text="${enemyHero != null ? enemyHero.name : 'Соперник'}">Соперник</h2>
+        <p class="muted" th:text="${enemy.username}">Соперник</p>
+        <p class="hp" th:if="${enemyHero != null}" th:text="'Стойкость ' + ${enemyHero.hp} + ' / ' + ${enemyHero.maxHp}"></p>
+        <p class="mana" id="enemyMana" th:text="${enemyHero != null ? 'Манна героя ' + enemyHero.mana + ' / ' + enemyHero.maxMana : 'Манна'}">Манна</p>
+    </article>
+</section>
+
+<main class="battle-layout">
+    <section class="arena-board">
+        <h2>Стол соперника</h2>
+        <div class="battle-row" id="enemyBoard"></div>
+        <h2>Ваш стол</h2>
+        <div class="battle-row" id="allyBoard"></div>
+        <p class="muted" id="allyReserve">Запас</p>
+        <p class="muted" id="enemyReserve">Запас соперника</p>
+        <div class="action-bar">
+            <p id="hint">Кликните свою карту на столе.</p>
+            <div id="skills"></div>
+        </div>
+        <div class="reward-box" id="reward" th:if="${reward != null and rewardCard != null}">
+            <h2>Награда</h2>
+            <p th:text="${rewardCard.name} + ' · ' + ${rewardRaceName} + ' · ' + ${rewardRarityLabel}">Карта</p>
+            <p class="muted" th:text="${rewardCard.description}">Описание</p>
+        </div>
+    </section>
+    <aside class="battle-side">
+        <section class="side-card">
+            <h2>История ходов</h2>
+            <ol id="history">
+                <li th:each="line : ${state.log}" th:text="${line}">Ход</li>
+            </ol>
+        </section>
+        <section class="side-card chat-card">
+            <h2>Чат</h2>
+            <div id="chat" class="chat-log">
+                <p th:each="row : ${chat}"><strong th:text="${row.username}">Игрок</strong> <span th:text="${row.body}">текст</span></p>
+            </div>
+            <form id="chatForm">
+                <input id="chatBody" maxlength="200" placeholder="Сообщение сопернику" autocomplete="off">
+                <button type="submit">Отправить</button>
+            </form>
+        </section>
+    </aside>
+</main>
+<script th:inline="javascript">
+    window.battleBoot = {
+        publicId: [[${battle.publicId}]],
+        myTurn: [[${myTurn}]],
+        remainingMs: [[${remainingMs}]],
+        status: [[${battle.status}]],
+        me: [[${me}]],
+        enemy: [[${enemy}]],
+        myHero: [[${myHero}]],
+        enemyHero: [[${enemyHero}]],
+        log: [[${state.log}]],
+        chat: [[${chat}]],
+        reward: [[${rewardCard}]],
+        rewardRaceName: [[${rewardRaceName}]],
+        rewardRarityLabel: [[${rewardRarityLabel}]]
+    };
+</script>
+<script th:src="@{/js/battle.js}"></script>
+</body>
+</html>

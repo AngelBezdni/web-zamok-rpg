@@ -1,0 +1,415 @@
+html:has(body.battle-window),
+body.battle-window {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+}
+
+.battle-window {
+    margin: 0;
+    min-height: 0;
+    height: 100dvh;
+    color: #f7efe4;
+    background: #120c10;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+.arena-map {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+}
+
+.arena-sky {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 20% 10%, rgba(224, 184, 106, 0.18), transparent 28%),
+        linear-gradient(180deg, #24141c 0%, #1a1218 42%, #0c1014 100%);
+}
+
+.arena-ridge {
+    position: absolute;
+    left: -8%;
+    right: -8%;
+    bottom: 28%;
+    height: 34%;
+    background:
+        linear-gradient(135deg, transparent 40%, rgba(20, 14, 18, 0.9) 41%),
+        linear-gradient(225deg, transparent 38%, rgba(28, 18, 16, 0.92) 39%);
+    clip-path: polygon(0 70%, 12% 42%, 22% 58%, 34% 28%, 48% 52%, 61% 22%, 74% 48%, 86% 30%, 100% 62%, 100% 100%, 0 100%);
+    opacity: 0.85;
+}
+
+.arena-ground {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 38%;
+    background:
+        repeating-linear-gradient(90deg, rgba(224, 184, 106, 0.05) 0 48px, transparent 48px 96px),
+        linear-gradient(180deg, rgba(42, 28, 22, 0.2), #16100e 70%);
+}
+
+.arena-fog,
+.arena-ember {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(18px);
+    pointer-events: none;
+}
+
+.arena-fog {
+    width: 42vw;
+    height: 18vh;
+    background: rgba(180, 170, 160, 0.12);
+    animation: fog-drift 16s ease-in-out infinite;
+}
+
+.fog-a { bottom: 18%; left: -8%; }
+.fog-b { bottom: 26%; right: -10%; animation-delay: -7s; }
+
+.arena-ember {
+    width: 10px;
+    height: 10px;
+    background: #e0b86a;
+    box-shadow: 0 0 18px #e0b86a;
+    animation: ember-rise 9s linear infinite;
+}
+
+.ember-a { left: 18%; bottom: 8%; }
+.ember-b { left: 52%; bottom: 4%; animation-delay: -3s; }
+.ember-c { left: 78%; bottom: 10%; animation-delay: -6s; }
+
+.battle-top,
+.hero-stage,
+.battle-layout,
+.battle-error {
+    position: relative;
+    z-index: 1;
+}
+
+.battle-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px 4px;
+}
+
+.battle-top h1 {
+    margin: 0;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.45rem;
+}
+
+.battle-window .eyebrow {
+    margin: 0;
+    font-size: 0.68rem;
+}
+
+.battle-clock {
+    min-width: 120px;
+    text-align: center;
+    padding: 4px 12px;
+    border: 1px solid rgba(214, 184, 122, 0.28);
+    border-radius: 12px;
+    background: rgba(10, 8, 16, 0.55);
+}
+
+.battle-clock strong {
+    display: block;
+    font-size: 1.25rem;
+    line-height: 1.1;
+}
+
+.battle-clock strong.urgent { color: #d36b5a; }
+
+.battle-error {
+    margin: 0 14px;
+    color: #f0c2ba;
+    font-size: 0.85rem;
+}
+
+.hero-stage {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    padding: 4px 14px;
+    align-items: stretch;
+}
+
+.portrait {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+    border: 3px solid rgba(214, 184, 122, 0.28);
+    border-radius: 14px;
+    padding: 8px 10px;
+    background: rgba(10, 8, 16, 0.62);
+}
+
+.battle-window .portrait.rarity-RARE { border-color: #ff8ec8; box-shadow: 0 0 12px rgba(255, 142, 200, 0.45); }
+.battle-window .portrait.rarity-EPIC { border-color: #e8a36a; box-shadow: 0 0 14px rgba(232, 163, 106, 0.55); }
+.battle-window .portrait.rarity-LEGENDARY {
+    border-color: #ffe08a;
+    box-shadow: 0 0 16px rgba(255, 214, 90, 0.85), 0 0 28px rgba(255, 196, 60, 0.45);
+}
+.battle-window .portrait.race-VAMPIRE { background: linear-gradient(180deg, #4a1220, #16080e); }
+.battle-window .portrait.race-DEMON { background: linear-gradient(180deg, #5a1c0c, #1a0a08); }
+.battle-window .portrait.race-WEREWOLF { background: linear-gradient(180deg, #2a3344, #10141c); }
+.battle-window .portrait.race-ORC { background: linear-gradient(180deg, #2d4318, #10160c); }
+.battle-window .portrait.race-HUMAN { background: linear-gradient(180deg, #2a3d58, #101722); }
+.battle-window .portrait.race-ELF { background: linear-gradient(180deg, #1d4a32, #0c1812); }
+.battle-window .portrait.race-UNDEAD { background: linear-gradient(180deg, #3a4034, #141612); }
+.battle-window .portrait.race-ANGEL { background: linear-gradient(180deg, #4a4630, #1a1810); }
+.battle-window .portrait.race-DRAGON { background: linear-gradient(180deg, #5a3210, #1c1008); }
+.battle-window .portrait.race-FAIRY { background: linear-gradient(180deg, #4a2858, #180e1c); }
+.battle-window .portrait.race-KITSUNE { background: linear-gradient(180deg, #5a3018, #1c100c); }
+.battle-window .portrait.race-GOLEM { background: linear-gradient(180deg, #3a3a3e, #141416); }
+
+.portrait .eyebrow { grid-column: 1 / -1; }
+
+.portrait h2,
+.portrait p {
+    margin: 0;
+    grid-column: 2;
+}
+
+.portrait h2 {
+    font-size: 1.05rem;
+    line-height: 1.15;
+}
+
+.portrait p { font-size: 0.78rem; }
+
+.portrait-art,
+.fighter img {
+    display: block;
+    object-fit: contain;
+    object-position: center;
+    background: rgba(8, 6, 12, 0.85);
+    border-radius: 10px;
+}
+
+.portrait-art {
+    grid-column: 1;
+    grid-row: 2 / 6;
+    width: auto;
+    height: min(12vh, 92px);
+    max-width: 72px;
+}
+
+.fighter img {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 42px;
+    max-height: min(16vh, 118px);
+    height: auto;
+}
+
+.versus {
+    align-self: center;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.3rem;
+    color: #e0b86a;
+}
+
+.battle-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(220px, 0.7fr);
+    gap: 10px;
+    padding: 4px 14px 10px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.arena-board,
+.side-card {
+    border: 1px solid rgba(214, 184, 122, 0.22);
+    border-radius: 14px;
+    padding: 8px 10px;
+    background: rgba(10, 8, 16, 0.58);
+    min-height: 0;
+}
+
+.arena-board {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto auto;
+    gap: 4px;
+    overflow: hidden;
+}
+
+.arena-board h2,
+.side-card h2 {
+    margin: 0;
+    font-size: 0.92rem;
+}
+
+.arena-board.flash-hit { box-shadow: 0 0 0 2px rgba(211, 107, 90, 0.7); }
+.arena-board.flash-heal { box-shadow: 0 0 0 2px rgba(143, 191, 122, 0.7); }
+.arena-board.flash-curse { box-shadow: 0 0 0 2px rgba(143, 116, 255, 0.7); }
+
+.battle-window .battle-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.battle-window .fighter {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 6px;
+    gap: 2px;
+    font-size: 0.74rem;
+    line-height: 1.25;
+    border-width: 3px;
+}
+
+.battle-window .fighter span,
+.battle-window .fighter strong {
+    flex: 0 0 auto;
+}
+
+.battle-window .fighter strong { font-size: 0.82rem; }
+
+.fighter.pulse { animation: fighter-pulse 0.7s ease; }
+
+.fighter .curse {
+    display: block;
+    font-size: 0.7rem;
+    line-height: 1.25;
+}
+
+.mana {
+    color: #9ec4ff;
+    font-weight: 700;
+}
+
+#skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 18vh;
+    overflow: auto;
+}
+
+#skills button {
+    font-size: 0.75rem;
+    padding: 6px 10px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+}
+
+#skills button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.battle-side {
+    display: grid;
+    grid-template-rows: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: 8px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.side-card {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.chat-card {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+#history,
+.chat-log {
+    min-height: 0;
+    overflow: auto;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.75rem;
+}
+
+.chat-log { padding-left: 0; }
+.chat-log p { margin: 0 0 6px; }
+
+#chatForm {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+#chatForm input {
+    margin: 0;
+    padding: 7px 8px;
+}
+
+.battle-window button { margin-top: 0; }
+.action-bar { margin-top: 2px; }
+.action-bar p { margin: 0; font-size: 0.8rem; }
+
+#allyReserve,
+#enemyReserve {
+    margin: 0;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.reward-box { margin-top: 4px; font-size: 0.8rem; }
+.reward-box h2,
+.reward-box p { margin: 0; }
+
+@keyframes fog-drift {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(40px); }
+}
+
+@keyframes ember-rise {
+    0% { transform: translateY(0); opacity: 0; }
+    15% { opacity: 0.9; }
+    100% { transform: translateY(-46vh); opacity: 0; }
+}
+
+@keyframes fighter-pulse {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.04); }
+    100% { transform: scale(1); }
+}
+
+@media (max-width: 980px) {
+    .hero-stage { grid-template-columns: 1fr auto 1fr; }
+    .battle-layout { grid-template-columns: minmax(0, 1.5fr) minmax(180px, 0.7fr); }
+}
+
+@media (max-height: 820px) {
+    .portrait-art { height: min(10vh, 72px); }
+    .fighter img { max-height: min(12vh, 78px); }
+    .battle-top { padding: 6px 12px 2px; }
+    .battle-top h1 { font-size: 1.2rem; }
+    .hero-stage { padding: 2px 12px; }
+    .battle-layout { padding: 2px 12px 8px; }
+    .reward-box .muted { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arena-fog, .arena-ember, .fighter.pulse, .rarity-LEGENDARY {
+        animation: none;
+    }
+}

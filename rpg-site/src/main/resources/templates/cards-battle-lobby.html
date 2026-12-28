@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Бой')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Поиск соперника</h1>
+        <p class="lead">Колода уже собрана. Бой только с игроками из ближайших 50 сверху и 50 снизу. Сам бой открывается в отдельном окне.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p>Ваш рейтинг: <strong th:text="${rating.rating}">1000</strong></p>
+        <p>В бой идут:
+            <span th:each="card : ${deck}" th:text="${card.name} + ' · '"></span>
+        </p>
+        <ul class="combo-lines" th:if="${comboLines != null and !comboLines.isEmpty()}">
+            <li th:each="line : ${comboLines}" th:text="${line}">Бонус</li>
+        </ul>
+        <p><a th:href="@{/cards/battle}">Сменить колоду</a></p>
+        <div class="alert ok" id="battleReady" th:if="${activeBattleId != null}">
+            Бой начался.
+            <button type="button" id="openBattle" th:attr="data-battle=${activeBattleId}">Открыть окно боя</button>
+        </div>
+        <div class="hero-actions">
+            <form class="js-match" th:action="@{/cards/battle/find}" method="post">
+                <button type="submit">Найти бой</button>
+            </form>
+            <form th:if="${queued}" th:action="@{/cards/battle/leave}" method="post">
+                <button class="secondary" type="submit">Выйти из очереди</button>
+            </form>
+        </div>
+        <p class="muted" th:if="${queued}">Ожидание соперника. Окно боя откроется, когда соперник найдётся.</p>
+    </section>
+
+    <section class="card" th:if="${!#lists.isEmpty(incoming)}">
+        <h2>Входящие вызовы</h2>
+        <div th:each="row : ${incoming}">
+            <form class="js-match" th:action="@{/cards/battle/accept}" method="post">
+                <input type="hidden" name="challengerId" th:value="${row.userId}">
+                <button type="submit" th:text="'Принять вызов от ' + ${row.username}">Принять</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Ближайшие игроки</h2>
+        <p class="muted" th:if="${#lists.isEmpty(neighbors)}">Пока нет других игроков с сохранённой колодой.</p>
+        <table th:if="${!#lists.isEmpty(neighbors)}">
+            <thead>
+            <tr><th>Игрок</th><th>Рейтинг</th><th>Положение</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="row : ${neighbors}">
+                <td th:text="${row.username}">login</td>
+                <td th:text="${row.rating}">1000</td>
+                <td th:text="${row.side} + ' · ' + ${row.distance}">выше</td>
+                <td>
+                    <form class="js-match" th:action="@{/cards/battle/challenge}" method="post">
+                        <input type="hidden" name="targetId" th:value="${row.userId}">
+                        <button type="submit">Вызвать</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+<script th:src="@{/js/battle-lobby.js}"></script>
+</body>
+</html>

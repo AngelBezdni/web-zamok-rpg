@@ -50,6 +50,8 @@ public class PaymentController {
         model.addAttribute("account", account);
         model.addAttribute("products", payments.subscriptionCatalog());
         model.addAttribute("turnPacks", payments.turnPackCatalog());
+        model.addAttribute("cardGames", payments.cardGameCatalog());
+        model.addAttribute("cardGameAccess", account.isCardGameAccess() || account.isAdmin());
         model.addAttribute("orders", payments.history(account.getId()));
         model.addAttribute("subscription", subscriptions.findByUser(account.getId()).orElse(null));
         model.addAttribute("subscriptionActive", subscriptions.isActive(account.getId()));
@@ -108,6 +110,8 @@ public class PaymentController {
             PaymentOrder order = payments.requireOwnOrder(account, publicId);
             if (order.getProduct().isSubscription()) {
                 redirect.addFlashAttribute("message", "Тестовая оплата картой записана. Подписка активирована, срок действия сохранён.");
+            } else if (order.getProduct().isGrantsCardAccess()) {
+                redirect.addFlashAttribute("message", "Тестовая оплата картой записана. Доступ к «Этому жестокому миру» открыт навсегда.");
             } else {
                 redirect.addFlashAttribute("message", "Тестовая оплата картой записана. Ходы пакета прибавлены к текущему балансу.");
             }
@@ -152,6 +156,8 @@ public class PaymentController {
             if (paid.getStatus().name().equals("PAID")) {
                 if (paid.getProduct().isSubscription()) {
                     redirect.addFlashAttribute("message", "Оплата картой прошла. Подписка обновлена, ходы на этот срок не ограничены.");
+                } else if (paid.getProduct().isGrantsCardAccess()) {
+                    redirect.addFlashAttribute("message", "Оплата картой прошла. Доступ к «Этому жестокому миру» открыт навсегда.");
                 } else {
                     redirect.addFlashAttribute("message", "Оплата картой прошла. Пакет ходов зачислен на баланс.");
                 }

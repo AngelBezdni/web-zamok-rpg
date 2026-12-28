@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Главный герой')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
+<main class="wrap stack">
+    <section class="hero">
+        <h1>Главный герой</h1>
+        <p class="lead">У героя своё дерево навыков. Очки героя тратятся на ветки клинка, оберега и воли. Манну копит каждая карта колоды отдельно.</p>
+        <div class="alert error" th:if="${error}" th:text="${error}"></div>
+        <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+        <p th:if="${heroCard != null}" class="game-card hero-chip" th:classappend="' rarity-' + ${heroCard.rarity} + ' race-' + ${heroCard.raceCode}">Сейчас в бою герой: <strong th:text="${heroCard.name}">Герой</strong>
+            · <span th:text="${heroCard.raceName} + ' · ' + ${heroCard.rarityLabel}">Раса</span></p>
+        <p th:if="${heroCard == null}" class="muted">Соберите колоду, чтобы назначить главного героя.</p>
+        <p>Очки героя: <strong th:text="${hero.skillPoints}">1</strong></p>
+        <p class="muted">Победа в бою даёт 1 очко героя. Первая ступень ветки стоит 1, вторая — 2, третья — 3.</p>
+        <p><a th:href="@{/cards}">К коллекции</a> · <a th:href="@{/cards/deck}">К колоде</a></p>
+    </section>
+    <section class="skill-tree">
+        <article class="tree-branch" th:each="branch : ${branches}">
+            <h2 th:text="${branch.name}">Ветка</h2>
+            <p class="muted" th:text="'Ступень ' + ${branch.rank} + ' / 3'">Ступень</p>
+            <ol>
+                <li th:classappend="${branch.rank >= 1} ? 'open'" th:text="${branch.rank1}">Ступень 1</li>
+                <li th:classappend="${branch.rank >= 2} ? 'open'" th:text="${branch.rank2}">Ступень 2</li>
+                <li th:classappend="${branch.rank >= 3} ? 'open'" th:text="${branch.rank3}">Ступень 3</li>
+            </ol>
+            <form th:if="${branch.rank < 3}" th:action="@{/cards/hero/upgrade}" method="post">
+                <input type="hidden" name="branch" th:value="${branch.code}">
+                <button type="submit" th:text="'Прокачать за ' + ${branch.nextCost}">Прокачать</button>
+            </form>
+            <p class="muted" th:if="${branch.rank >= 3}">Ветка прокачана до конца.</p>
+        </article>
+    </section>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
