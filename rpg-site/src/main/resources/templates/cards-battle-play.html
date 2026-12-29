@@ -93,6 +93,7 @@
             </div>
         </div>
         </div>
+        <div class="sprite-layer" id="spriteLayer" aria-hidden="true"></div>
         <div class="spell-bar">
             <p id="spellMeta">Заклинания</p>
             <p class="enemy-spells" id="enemySpells">У соперника в руке 0 заклинаний</p>
@@ -115,6 +116,8 @@
         myHero: [[${myHero}]],
         enemyHero: [[${enemyHero}]],
         log: [[${state.log}]],
+        events: [[${state.events}]],
+        eventSeq: [[${state.eventSeq}]],
         drop: [[${drop}]],
         practice: [[${battle.practice}]]
     };

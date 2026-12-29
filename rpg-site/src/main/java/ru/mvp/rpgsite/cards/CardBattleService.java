@@ -144,6 +144,12 @@ public class CardBattleService {
             restoreHero(state.p2);
             restoreSpells(state.p1, missingSpells);
             restoreSpells(state.p2, missingSpells);
+            if (state.events == null) {
+                state.events = new ArrayList<>();
+            }
+            if (state.log == null) {
+                state.log = new ArrayList<>();
+            }
             enrich(state.p1);
             enrich(state.p2);
             return state;
@@ -195,6 +201,7 @@ public class CardBattleService {
             int healed = Math.min(skill.power, target.maxHp - target.hp);
             target.hp += healed;
             state.log.add(actor.name + " лечит " + target.name + " на " + healed + ".");
+            pushEvent(state, "HEAL", me, actor, actorSlot, me, target, targetSlot, skill.slot, null, "HEAL", healed, false, false, false, "cast");
         } else if ("CURSE".equals(action)) {
             if (!"ENEMY".equals(targetSide)) {
                 throw new BusinessException("Проклятие накладывается на карту соперника.");
@@ -211,6 +218,7 @@ public class CardBattleService {
             target.curses.add(curse);
             state.log.add(actor.name + " накладывает «" + skill.name + "» на " + target.name
                     + " на " + curse.turnsLeft + " ход(а).");
+            pushEvent(state, "CURSE", me, actor, actorSlot, enemy, target, targetSlot, skill.slot, null, "CURSE", curse.power, false, false, false, "cast");
         } else {
             if (!"ENEMY".equals(targetSide)) {
                 throw new BusinessException("Удар наносится по карте соперника.");
@@ -222,6 +230,7 @@ public class CardBattleService {
             if (random.nextInt(100) >= actor.accuracy) {
                 state.log.add(actor.name + " промахивается по " + target.name
                         + ". Меткость " + actor.accuracy + "%, шанс промаха " + actor.missChance + "%.");
+                pushEvent(state, "MISS", me, actor, actorSlot, enemy, target, targetSlot, skill.slot, null, "ATTACK", 0, false, true, false, "attack");
             } else {
                 int dealt = hit(actor, target, skill.power);
                 if (target.hero) {
@@ -242,9 +251,11 @@ public class CardBattleService {
                 } else {
                     state.log.add(actor.name + " бьёт " + target.name + " на " + dealt + ".");
                 }
-                if (target.hp == 0) {
+                boolean died = target.hp == 0;
+                if (died) {
                     state.log.add(target.name + " падает.");
                 }
+                pushEvent(state, crit ? "CRIT" : "ATTACK", me, actor, actorSlot, enemy, target, targetSlot, skill.slot, null, "ATTACK", dealt, crit, false, died, "attack");
             }
         }
         bringDeckToTable(me);
@@ -757,6 +768,8 @@ public class CardBattleService {
             return;
         }
         side.all().forEach(this::enrichSideFighter);
+        attachSpellArt(side.spellHand);
+        attachSpellArt(side.spellDeck);
     }
 
     private void migrateCardMana(BattleState.Side side, boolean legacy) {
@@ -800,6 +813,8 @@ public class CardBattleService {
             if (fighter.mana != before) {
                 state.log.add(fighter.name + " получает " + (fighter.mana - before)
                         + " манны. Сейчас " + fighter.mana + "/" + fighter.maxMana + ".");
+                pushEvent(state, "MANA", side, fighter, slotOf(side, fighter), side, fighter, slotOf(side, fighter),
+                        0, null, null, fighter.mana - before, false, false, false, "idle");
             }
         }
     }
@@ -816,7 +831,16 @@ public class CardBattleService {
             fighter.imageUrl = images.displayUrl(file);
             fighter.woundedImageUrl = images.displayUrl(images.variantFile(file, "wounded"));
             fighter.deadImageUrl = images.displayUrl(images.variantFile(file, "dead"));
+            if (fighter.heroCode == null || fighter.heroCode.isBlank()) {
+                fighter.heroCode = card.getCode();
+            }
+            if (fighter.raceCode == null || fighter.raceCode.isBlank()) {
+                fighter.raceCode = card.getRaceCode();
+            }
         });
+        fighter.idleSpriteUrl = images.originalUrl(images.battleSpriteFile(fighter.raceCode, fighter.heroCode, "idle"));
+        fighter.attackSpriteUrl = images.originalUrl(images.battleSpriteFile(fighter.raceCode, fighter.heroCode, "attack"));
+        fighter.castSpriteUrl = images.originalUrl(images.battleSpriteFile(fighter.raceCode, fighter.heroCode, "cast"));
     }
 
     private void enrichSideFighter(BattleState.Fighter fighter) {
@@ -876,6 +900,14 @@ public class CardBattleService {
                     preyRaces,
                     toughRaces
             );
+            skill.imageUrl = images.displayUrl(images.skillArtFile(
+                    fighter.raceCode,
+                    fighter.heroCode,
+                    skill.slot,
+                    fighter.bladeRank,
+                    fighter.wardRank,
+                    fighter.willRank
+            ));
         }
     }
 
@@ -928,6 +960,8 @@ public class CardBattleService {
                     int tick = CardRules.endureHit(curse.power, fighter.endurance);
                     fighter.hp = Math.max(0, fighter.hp - tick);
                     state.log.add(fighter.name + " теряет " + tick + " от «" + curse.name + "».");
+                    pushEvent(state, "DOT", side, fighter, slotOf(side, fighter), side, fighter, slotOf(side, fighter),
+                            0, null, "DOT", tick, false, false, fighter.hp == 0, "idle");
                 }
                 curse.turnsLeft -= 1;
                 if (curse.turnsLeft > 0 && fighter.hp > 0) {
@@ -958,6 +992,7 @@ public class CardBattleService {
         AiMove move = chooseAiMove(state.p2, state.p1);
         if (move == null) {
             state.log.add(bot.getUsername() + " пропускает ход.");
+            pushEvent(state, "SKIP", state.p2, null, -1, state.p2, null, -1, 0, null, null, 0, false, false, false, "idle");
             passTurn(battle, state, battle.getPlayer1Id());
             battle.setStateJson(write(state));
             battles.save(battle);
@@ -1093,6 +1128,8 @@ public class CardBattleService {
         BattleState.SpellCard card = new BattleState.SpellCard();
         card.playerSpellId = view.playerSpellId();
         card.spellId = view.spellId();
+        card.code = view.code();
+        card.imageUrl = images.displayUrl(images.spellArtFile(view.code()));
         card.name = view.name();
         card.spellType = view.spellType();
         card.power = view.power();
@@ -1148,6 +1185,7 @@ public class CardBattleService {
             int healed = Math.min(spell.power, target.maxHp - target.hp);
             target.hp += healed;
             state.log.add(me.username + " играет «" + spell.name + "»: " + target.name + " восстанавливает " + healed + ".");
+            pushEvent(state, "SPELL_HEAL", me, caster, slotOf(me, caster), me, target, targetSlot, 0, spell.code, "HEAL", healed, false, false, false, "cast");
         } else if ("WEAKEN".equals(spell.spellType) || "DOT".equals(spell.spellType)) {
             if (!"ENEMY".equals(targetSide)) {
                 throw new BusinessException("Проклятие накладывается на карту соперника.");
@@ -1164,6 +1202,7 @@ public class CardBattleService {
             target.curses.add(curse);
             state.log.add(me.username + " играет «" + spell.name + "» на " + target.name
                     + " на " + curse.turnsLeft + " ход(а).");
+            pushEvent(state, "SPELL_CURSE", me, caster, slotOf(me, caster), enemy, target, targetSlot, 0, spell.code, spell.spellType, curse.power, false, false, false, "cast");
         } else {
             if (!"ENEMY".equals(targetSide)) {
                 throw new BusinessException("Заклинание бьёт по карте соперника.");
@@ -1175,9 +1214,11 @@ public class CardBattleService {
             int dealt = CardRules.endureHit(spell.power, target.endurance);
             target.hp = Math.max(0, target.hp - dealt);
             state.log.add(me.username + " играет «" + spell.name + "» и наносит " + dealt + " урона " + target.name + ".");
-            if (target.hp == 0) {
+            boolean died = target.hp == 0;
+            if (died) {
                 state.log.add(target.name + " падает.");
             }
+            pushEvent(state, "SPELL_ATTACK", me, caster, slotOf(me, caster), enemy, target, targetSlot, 0, spell.code, "ATTACK", dealt, false, false, died, "cast");
         }
         me.spellHand.remove(handIndex);
         me.spellHandCount = me.spellHand.size();
@@ -1249,6 +1290,65 @@ public class CardBattleService {
             }
         }
         return best;
+    }
+
+    private void attachSpellArt(List<BattleState.SpellCard> cards) {
+        if (cards == null) {
+            return;
+        }
+        for (BattleState.SpellCard card : cards) {
+            if (card == null) {
+                continue;
+            }
+            if (card.code == null || card.code.isBlank()) {
+                card.code = spells.codeOf(card.spellId);
+            }
+            card.imageUrl = images.displayUrl(images.spellArtFile(card.code));
+        }
+    }
+
+    private void pushEvent(
+            BattleState state,
+            String kind,
+            BattleState.Side actorSide,
+            BattleState.Fighter actor,
+            int actorSlot,
+            BattleState.Side targetSide,
+            BattleState.Fighter target,
+            int targetSlot,
+            int skillSlot,
+            String spellCode,
+            String skillType,
+            int amount,
+            boolean crit,
+            boolean miss,
+            boolean died,
+            String pose
+    ) {
+        if (state.events == null) {
+            state.events = new ArrayList<>();
+        }
+        BattleState.BattleEvent event = new BattleState.BattleEvent();
+        event.seq = ++state.eventSeq;
+        event.kind = kind;
+        event.actorUserId = actorSide == null ? null : actorSide.userId;
+        event.actorCardId = actor == null ? null : actor.playerCardId;
+        event.actorSlot = actorSlot;
+        event.targetUserId = targetSide == null ? null : targetSide.userId;
+        event.targetCardId = target == null ? null : target.playerCardId;
+        event.targetSlot = targetSlot;
+        event.skillSlot = skillSlot;
+        event.spellCode = spellCode;
+        event.skillType = skillType;
+        event.amount = amount;
+        event.crit = crit;
+        event.miss = miss;
+        event.died = died;
+        event.pose = pose;
+        state.events.add(event);
+        if (state.events.size() > 40) {
+            state.events = new ArrayList<>(state.events.subList(state.events.size() - 40, state.events.size()));
+        }
     }
 
     private String write(BattleState state) {

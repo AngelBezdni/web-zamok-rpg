@@ -12,6 +12,7 @@ import javax.imageio.ImageIO;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import ru.mvp.rpgsite.common.BusinessException;
+import ru.mvp.rpgsite.config.AppHome;
 
 @Service
 public class CardImageStorage {
@@ -19,7 +20,7 @@ public class CardImageStorage {
     public static final int CARD_WIDTH = 640;
 
     public Path directory() {
-        Path dir = Path.of("card-images").toAbsolutePath().normalize();
+        Path dir = AppHome.resolve("card-images");
         try {
             Files.createDirectories(dir);
         } catch (IOException ex) {
@@ -57,6 +58,55 @@ public class CardImageStorage {
             return null;
         }
         return "/cards/images/card/" + relativeFile + "?v=" + CARD_WIDTH;
+    }
+
+    public String originalUrl(String relativeFile) {
+        if (relativeFile == null || relativeFile.isBlank() || !exists(relativeFile)) {
+            return null;
+        }
+        return "/cards/images/" + relativeFile;
+    }
+
+    public String skillArtFile(String raceCode, String heroCode, int slot, int bladeRank, int wardRank, int willRank) {
+        if (raceCode == null || heroCode == null || raceCode.isBlank() || heroCode.isBlank()) {
+            return null;
+        }
+        String prefix = raceCode.toLowerCase(Locale.ROOT) + "-" + heroCode.toLowerCase(Locale.ROOT);
+        if (slot >= 1 && slot <= 5) {
+            return "skills/" + prefix + "-s" + slot + ".png";
+        }
+        String branch;
+        int rank;
+        if (slot == 11) {
+            branch = "blade";
+            rank = bladeRank;
+        } else if (slot == 12) {
+            branch = "ward";
+            rank = wardRank;
+        } else if (slot == 13) {
+            branch = "will";
+            rank = willRank;
+        } else {
+            return null;
+        }
+        int step = rank >= 3 ? 3 : 1;
+        return "skills/" + prefix + "-h-" + branch + "-" + step + ".png";
+    }
+
+    public String spellArtFile(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return "spells/" + code.toLowerCase(Locale.ROOT) + ".png";
+    }
+
+    public String battleSpriteFile(String raceCode, String heroCode, String pose) {
+        if (raceCode == null || heroCode == null || pose == null
+                || raceCode.isBlank() || heroCode.isBlank() || pose.isBlank()) {
+            return null;
+        }
+        return "battle/" + raceCode.toLowerCase(Locale.ROOT) + "-" + heroCode.toLowerCase(Locale.ROOT)
+                + "-" + pose.toLowerCase(Locale.ROOT) + ".png";
     }
 
     public Path cardFile(String relativeFile) {

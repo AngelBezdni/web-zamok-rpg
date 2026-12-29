@@ -16,7 +16,7 @@ public class Utf8EnvEnvironmentPostProcessor implements EnvironmentPostProcessor
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        Path envFile = Path.of(".env");
+        Path envFile = AppHome.envFile();
         if (!Files.isRegularFile(envFile)) {
             return;
         }

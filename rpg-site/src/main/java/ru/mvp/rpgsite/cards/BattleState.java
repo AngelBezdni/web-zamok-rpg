@@ -8,6 +8,8 @@ public class BattleState {
     public Side p1 = new Side();
     public Side p2 = new Side();
     public List<String> log = new ArrayList<>();
+    public List<BattleEvent> events = new ArrayList<>();
+    public int eventSeq = 0;
     public int round = 1;
 
     public Side sideOf(Long userId) {
@@ -97,6 +99,9 @@ public class BattleState {
         public String imageUrl;
         public String woundedImageUrl;
         public String deadImageUrl;
+        public String idleSpriteUrl;
+        public String attackSpriteUrl;
+        public String castSpriteUrl;
         public List<String> preyRaces = new ArrayList<>();
         public List<String> toughRaces = new ArrayList<>();
         public List<SkillView> skills = new ArrayList<>();
@@ -106,6 +111,8 @@ public class BattleState {
     public static class SpellCard {
         public Long playerSpellId;
         public Long spellId;
+        public String code;
+        public String imageUrl;
         public String name;
         public String spellType;
         public int power;
@@ -126,6 +133,26 @@ public class BattleState {
         public String description;
         public String effect;
         public int manaCost;
+        public String imageUrl;
+    }
+
+    public static class BattleEvent {
+        public int seq;
+        public String kind;
+        public Long actorUserId;
+        public Long actorCardId;
+        public int actorSlot;
+        public Long targetUserId;
+        public Long targetCardId;
+        public int targetSlot;
+        public int skillSlot;
+        public String spellCode;
+        public String skillType;
+        public int amount;
+        public boolean crit;
+        public boolean miss;
+        public boolean died;
+        public String pose;
     }
 
     public static class Curse {

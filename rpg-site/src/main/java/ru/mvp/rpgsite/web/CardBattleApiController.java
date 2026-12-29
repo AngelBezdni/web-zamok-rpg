@@ -145,6 +145,8 @@ public class CardBattleApiController {
         body.put("myHero", me.hero());
         body.put("enemyHero", enemy.hero());
         body.put("log", state.log);
+        body.put("events", state.events == null ? List.of() : state.events);
+        body.put("eventSeq", state.eventSeq);
         body.put("chat", chatView(battles.chatOf(battle.getId())));
         body.put("error", error);
         body.put("drop", battles.dropView(user, battle));
@@ -185,6 +187,7 @@ public class CardBattleApiController {
 
     private Map<String, Object> sideView(BattleState.Side side, boolean own) {
         Map<String, Object> view = new LinkedHashMap<>();
+        view.put("userId", side.userId);
         view.put("username", side.username);
         view.put("board", side.board);
         view.put("reserve", side.reserve);

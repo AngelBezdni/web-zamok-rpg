@@ -110,6 +110,13 @@ public class SpellService {
         saveDeckIds(user.getId(), chosen);
     }
 
+    public String codeOf(Long spellId) {
+        if (spellId == null) {
+            return null;
+        }
+        return catalog.findById(spellId).map(SpellCatalog::getCode).orElse(null);
+    }
+
     public SpellView view(PlayerSpell owned) {
         SpellCatalog spell = catalog.findById(owned.getSpellId())
                 .orElseThrow(() -> new BusinessException("Заклинание не найдено."));

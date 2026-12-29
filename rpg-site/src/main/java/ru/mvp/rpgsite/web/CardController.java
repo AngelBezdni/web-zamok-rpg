@@ -479,6 +479,16 @@ public class CardController {
         return serveCardImage(images.variantFile(filename, variant));
     }
 
+    @GetMapping("/cards/images/card/skills/{filename:.+}")
+    public ResponseEntity<Resource> skillCardImage(@PathVariable String filename) {
+        return serveCardImage("skills/" + filename);
+    }
+
+    @GetMapping("/cards/images/card/spells/{filename:.+}")
+    public ResponseEntity<Resource> spellCardImage(@PathVariable String filename) {
+        return serveCardImage("spells/" + filename);
+    }
+
     @GetMapping("/cards/images/card/{filename:.+}")
     public ResponseEntity<Resource> cardImage(@PathVariable String filename) {
         return serveCardImage(filename);
@@ -487,6 +497,11 @@ public class CardController {
     @GetMapping("/cards/images/{variant:wounded|dead}/{filename:.+}")
     public ResponseEntity<Resource> variantImage(@PathVariable String variant, @PathVariable String filename) {
         return image(images.variantFile(filename, variant));
+    }
+
+    @GetMapping("/cards/images/battle/{filename:.+}")
+    public ResponseEntity<Resource> battleSprite(@PathVariable String filename) {
+        return image("battle/" + filename);
     }
 
     @GetMapping("/cards/images/{filename:.+}")

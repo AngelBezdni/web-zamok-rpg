@@ -246,9 +246,11 @@ body.battle-window {
     min-height: 0;
     flex: 1 1 auto;
     overflow: hidden;
+    position: relative;
 }
 
 .arena-board {
+    position: relative;
     border: 1px solid rgba(214, 184, 122, 0.22);
     border-radius: 14px;
     padding: 6px 8px;
@@ -258,7 +260,32 @@ body.battle-window {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto auto;
     gap: 4px;
-    overflow: hidden;
+    overflow: visible;
+}
+
+.sprite-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.sprite-layer img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: var(--sprite-h, 160px);
+    width: auto;
+    max-width: none;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55));
+    transform-origin: center bottom;
+    will-change: transform;
+}
+
+.battle-window .fighter.acting .card-face-art > img {
+    opacity: 0.18;
 }
 
 .battle-table-wrap {
@@ -344,24 +371,62 @@ body.battle-window {
     grid-column: 1 / -1;
     display: flex;
     gap: 6px;
-    min-height: 64px;
+    min-height: 108px;
     overflow: hidden;
 }
 
 .spell-card {
-    width: 92px;
-    min-width: 92px;
-    height: 62px;
-    padding: 4px 6px;
+    position: relative;
+    width: 74px;
+    min-width: 74px;
+    height: 104px;
+    padding: 0;
     border-radius: 8px;
     border: 1px solid #8f74ff;
-    background: linear-gradient(180deg, #2a2144, #151022);
+    background: #151022;
     color: #f6e6bc;
     text-align: left;
-    display: grid;
-    align-content: start;
-    gap: 1px;
+    display: block;
+    overflow: hidden;
     cursor: pointer;
+}
+
+.spell-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.spell-card .mini-mana,
+.skill-mini .mini-mana {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    z-index: 2;
+    min-width: 16px;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: rgba(8, 16, 36, 0.86);
+    color: #9ec4ff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.spell-card .mini-name,
+.skill-mini .mini-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 10px 4px 3px;
+    background: linear-gradient(180deg, transparent, rgba(8, 6, 12, 0.92));
+    color: #fff7ea;
+    font-size: 0.58rem;
+    line-height: 1.15;
+    text-align: center;
 }
 
 .spell-card strong { font-size: 0.68rem; line-height: 1.15; }
@@ -509,7 +574,7 @@ body.battle-window {
     position: absolute;
     inset: 0;
     transform-style: preserve-3d;
-    transition: transform 0.7s ease;
+    transition: transform 1.15s ease;
 }
 
 .battle-window .fighter.flipped .card-flip {
@@ -562,9 +627,51 @@ body.battle-window {
     inset: 0;
     z-index: 4;
     background: rgba(196, 28, 28, 0.58);
-    animation: hit-red 0.55s ease;
+    animation: hit-red 0.95s ease;
     pointer-events: none;
 }
+
+.battle-window .fighter.crit-flash .card-front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: rgba(255, 196, 64, 0.62);
+    animation: hit-red 1.15s ease;
+    pointer-events: none;
+}
+
+.battle-window .fighter.heal-flash .card-front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: rgba(72, 196, 110, 0.5);
+    animation: hit-red 0.95s ease;
+    pointer-events: none;
+}
+
+.battle-window .fighter.curse-flash .card-front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: rgba(143, 116, 255, 0.5);
+    animation: hit-red 0.95s ease;
+    pointer-events: none;
+}
+
+.battle-window .fighter.mana-flash {
+    box-shadow: 0 0 0 2px rgba(158, 196, 255, 0.9), 0 8px 16px rgba(0, 0, 0, 0.35);
+}
+
+.battle-window .fighter.miss-dodge {
+    animation: miss-dodge 0.82s ease;
+}
+
+.battle-window .fighter .damage-pop.heal-pop { color: #8fefb0; }
+.battle-window .fighter .damage-pop.crit-pop { font-size: clamp(1.1rem, 1.8vw, 1.55rem); color: #ffd36a; }
+.battle-window .fighter .damage-pop.miss-pop { color: #f6e6bc; }
 
 .battle-window .fighter .damage-pop {
     position: absolute;
@@ -576,7 +683,7 @@ body.battle-window {
     font-weight: 800;
     font-size: clamp(0.9rem, 1.4vw, 1.25rem);
     text-shadow: 0 1px 2px #000, 0 0 10px rgba(180, 0, 0, 0.8);
-    animation: damage-rise 0.7s ease forwards;
+    animation: damage-rise 1.2s ease forwards;
     pointer-events: none;
 }
 
@@ -722,10 +829,15 @@ body.battle-window {
 
 #skills {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    max-height: 12vh;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 0;
+    max-height: 16vh;
     overflow: hidden;
+}
+
+#skills:not(:empty) {
+    min-height: 108px;
 }
 
 #skills button {
@@ -735,6 +847,29 @@ body.battle-window {
     white-space: normal;
     text-align: left;
 }
+
+.skill-mini {
+    position: relative;
+    width: 74px;
+    min-width: 74px;
+    height: 104px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid #d4b36a;
+    background: #1a120c;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.skill-mini img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.skill-mini.selected { outline: 2px solid #f0cc84; }
+.skill-mini:disabled { opacity: 0.45; cursor: not-allowed; }
 
 #skills button:disabled {
     opacity: 0.45;
@@ -966,6 +1101,12 @@ body.battle-window {
     100% { opacity: 0; transform: translate(-50%, -18px); }
 }
 
+@keyframes miss-dodge {
+    0% { transform: translateX(0); }
+    40% { transform: translateX(10px); }
+    100% { transform: translateX(0); }
+}
+
 @media (max-width: 980px) {
     .hero-stage { grid-template-columns: 1fr auto 1fr; }
 }
@@ -983,6 +1124,10 @@ body.battle-window {
 @media (prefers-reduced-motion: reduce) {
     .arena-fog, .arena-ember, .fighter.pulse, .rarity-LEGENDARY, .rarity-ANCIENT, .rarity-DIVINE, .rarity-ABSOLUTE,
     .battle-window .fighter.hit-flash .card-front::after,
+    .battle-window .fighter.crit-flash .card-front::after,
+    .battle-window .fighter.heal-flash .card-front::after,
+    .battle-window .fighter.curse-flash .card-front::after,
+    .battle-window .fighter.miss-dodge,
     .battle-window .fighter .damage-pop {
         animation: none;
     }
