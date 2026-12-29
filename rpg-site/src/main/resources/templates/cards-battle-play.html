@@ -101,6 +101,8 @@
         </div>
         <div class="action-bar">
             <p id="hint">Ходите героем или заклинанием из руки.</p>
+            <p id="clashLine" class="clash-line" hidden></p>
+            <div class="phase-actions" id="phaseActions"></div>
             <div id="skills"></div>
         </div>
     </section>
@@ -119,7 +121,10 @@
         events: [[${state.events}]],
         eventSeq: [[${state.eventSeq}]],
         drop: [[${drop}]],
-        practice: [[${battle.practice}]]
+        practice: [[${battle.practice}]],
+        phase: [[${phase}]],
+        pending: [[${pending}]],
+        lastClash: [[${lastClash}]]
     };
 </script>
 <script th:src="@{/js/battle.js}"></script>

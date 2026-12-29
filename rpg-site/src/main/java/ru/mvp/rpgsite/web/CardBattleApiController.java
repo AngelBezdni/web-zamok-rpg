@@ -103,6 +103,57 @@ public class CardBattleApiController {
         }
     }
 
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/defend")
+    public ResponseEntity<Map<String, Object>> defend(
+            Principal principal,
+            @PathVariable String publicId,
+            @RequestParam String action,
+            @RequestParam(defaultValue = "0") int actorSlot,
+            @RequestParam(defaultValue = "0") int skillSlot,
+            @RequestParam(required = false) Integer spellHandIndex,
+            @RequestParam(defaultValue = "ALLY") String targetSide,
+            @RequestParam(defaultValue = "0") int targetSlot
+    ) {
+        try {
+            UserAccount user = requireAccess(principal);
+            CardBattle battle = battles.defend(user, publicId, action, actorSlot, skillSlot, spellHandIndex, targetSide, targetSlot);
+            return ResponseEntity.ok(snapshot(user, battle, null));
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/formation")
+    public ResponseEntity<Map<String, Object>> formation(
+            Principal principal,
+            @PathVariable String publicId,
+            @RequestParam int slotA,
+            @RequestParam int slotB
+    ) {
+        try {
+            UserAccount user = requireAccess(principal);
+            CardBattle battle = battles.rearrange(user, publicId, slotA, slotB);
+            return ResponseEntity.ok(snapshot(user, battle, null));
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/pursuit")
+    public ResponseEntity<Map<String, Object>> pursuit(
+            Principal principal,
+            @PathVariable String publicId,
+            @RequestParam String choice
+    ) {
+        try {
+            UserAccount user = requireAccess(principal);
+            CardBattle battle = battles.pursue(user, publicId, choice);
+            return ResponseEntity.ok(snapshot(user, battle, null));
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
     @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/give-up")
     public ResponseEntity<Map<String, Object>> giveUp(Principal principal, @PathVariable String publicId) {
         try {
@@ -147,6 +198,12 @@ public class CardBattleApiController {
         body.put("log", state.log);
         body.put("events", state.events == null ? List.of() : state.events);
         body.put("eventSeq", state.eventSeq);
+        body.put("phase", state.phase);
+        body.put("attackerUserId", state.attackerUserId);
+        body.put("pending", battles.visiblePending(state, user.getId()));
+        body.put("lastClash", state.lastClash);
+        body.put("formationUsed", state.formationUsed);
+        body.put("surrenderedUserId", state.surrenderedUserId);
         body.put("chat", chatView(battles.chatOf(battle.getId())));
         body.put("error", error);
         body.put("drop", battles.dropView(user, battle));

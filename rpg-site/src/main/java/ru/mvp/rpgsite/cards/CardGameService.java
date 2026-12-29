@@ -465,6 +465,29 @@ public class CardGameService {
     }
 
     @Transactional
+    public void buryFallenCard(Long userId, Long playerCardId) {
+        if (userId == null || playerCardId == null) {
+            return;
+        }
+        PlayerCard card = playerCards.findByIdAndUserId(playerCardId, userId).orElse(null);
+        if (card == null) {
+            return;
+        }
+        List<PlayerDeckCard> slots = deckCards.findByUserIdOrderBySlotAsc(userId);
+        for (PlayerDeckCard slot : slots) {
+            if (playerCardId.equals(slot.getPlayerCardId())) {
+                deckCards.delete(slot);
+            }
+        }
+        if (card.getCopies() > 1) {
+            card.setCopies(card.getCopies() - 1);
+            playerCards.save(card);
+            return;
+        }
+        playerCards.delete(card);
+    }
+
+    @Transactional
     public void saveDeck(UserAccount user, List<Long> playerCardIds) {
         if (playerCardIds == null || playerCardIds.size() != CardRules.DECK_SIZE) {
             throw new BusinessException("В колоде должно быть ровно 5 карт.");

@@ -102,7 +102,9 @@ public class CardBattleService {
         if (practice) {
             state.log.add("Тренировочный бой против " + state.p2.username + ". Рейтинг и награды не меняются.");
         }
-        state.log.add("Бой начался. Первым ходит " + state.p1.username + ".");
+        state.phase = "DECLARE";
+        state.attackerUserId = player1Id;
+        state.log.add("Бой начался. Первым заявляет действие " + state.p1.username + ".");
         battle.setStateJson(write(state));
         return battles.save(battle);
     }
@@ -150,6 +152,14 @@ public class CardBattleService {
             if (state.log == null) {
                 state.log = new ArrayList<>();
             }
+            if (state.phase == null || state.phase.isBlank()) {
+                state.phase = "DECLARE";
+            }
+            if (state.attackerUserId == null) {
+                state.attackerUserId = battle.getTurnUserId();
+            }
+            restoreRows(state.p1);
+            restoreRows(state.p2);
             enrich(state.p1);
             enrich(state.p2);
             return state;
@@ -177,6 +187,7 @@ public class CardBattleService {
             throw new BusinessException("Сейчас ход соперника.");
         }
         BattleState state = read(battle);
+        requirePhase(state, "DECLARE");
         BattleState.Side me = state.sideOf(user.getId());
         BattleState.Side enemy = state.opponentOf(user.getId());
         BattleState.Fighter actor = me.boardCard(actorSlot);
@@ -188,8 +199,7 @@ public class CardBattleService {
         if (actor.mana < cost) {
             throw new BusinessException("Не хватает манны. Нужно " + cost + ", есть " + actor.mana + ".");
         }
-        actor.mana -= cost;
-        state.log.add(actor.name + " тратит " + cost + " манны. Осталось " + actor.mana + ".");
+        boolean hostile = !"HEAL".equals(action);
         if ("HEAL".equals(action)) {
             if (!"ALLY".equals(targetSide)) {
                 throw new BusinessException("Лечение применяется к своей карте.");
@@ -198,74 +208,34 @@ public class CardBattleService {
             if (target == null || target.hp <= 0) {
                 throw new BusinessException("Выберите живую союзную цель.");
             }
-            int healed = Math.min(skill.power, target.maxHp - target.hp);
-            target.hp += healed;
-            state.log.add(actor.name + " лечит " + target.name + " на " + healed + ".");
-            pushEvent(state, "HEAL", me, actor, actorSlot, me, target, targetSlot, skill.slot, null, "HEAL", healed, false, false, false, "cast");
-        } else if ("CURSE".equals(action)) {
-            if (!"ENEMY".equals(targetSide)) {
-                throw new BusinessException("Проклятие накладывается на карту соперника.");
-            }
-            BattleState.Fighter target = enemy.boardCard(targetSlot);
-            if (target == null || target.hp <= 0) {
-                throw new BusinessException("Выберите живую вражескую цель.");
-            }
-            BattleState.Curse curse = new BattleState.Curse();
-            curse.name = skill.name;
-            curse.kind = curseKind(skill);
-            curse.power = skill.power;
-            curse.turnsLeft = Math.max(1, skill.durationTurns);
-            target.curses.add(curse);
-            state.log.add(actor.name + " накладывает «" + skill.name + "» на " + target.name
-                    + " на " + curse.turnsLeft + " ход(а).");
-            pushEvent(state, "CURSE", me, actor, actorSlot, enemy, target, targetSlot, skill.slot, null, "CURSE", curse.power, false, false, false, "cast");
         } else {
             if (!"ENEMY".equals(targetSide)) {
-                throw new BusinessException("Удар наносится по карте соперника.");
+                throw new BusinessException("Враждебное действие направлено на карту соперника.");
             }
             BattleState.Fighter target = enemy.boardCard(targetSlot);
             if (target == null || target.hp <= 0) {
                 throw new BusinessException("Выберите живую вражескую цель.");
             }
-            if (random.nextInt(100) >= actor.accuracy) {
-                state.log.add(actor.name + " промахивается по " + target.name
-                        + ". Меткость " + actor.accuracy + "%, шанс промаха " + actor.missChance + "%.");
-                pushEvent(state, "MISS", me, actor, actorSlot, enemy, target, targetSlot, skill.slot, null, "ATTACK", 0, false, true, false, "attack");
-            } else {
-                int dealt = hit(actor, target, skill.power);
-                if (target.hero) {
-                    dealt = Math.max(1, dealt - HeroTree.guard(target.heroCode, target.wardRank));
-                }
-                dealt = CardRules.endureHit(dealt, target.endurance);
-                boolean crit = random.nextInt(100) < CardRules.CRIT_CHANCE
-                        + (actor.hero ? HeroTree.critBonus(actor.heroCode, actor.bladeRank) : 0);
-                if (crit) {
-                    dealt = Math.max(dealt + 1, (int) Math.ceil(dealt * 1.5));
-                }
-                target.hp = Math.max(0, target.hp - dealt);
-                if (crit) {
-                    int before = actor.mana;
-                    actor.mana = CardRules.gainMana(actor.mana, CardRules.CRIT_MANA);
-                    state.log.add(actor.name + " наносит критический удар " + target.name + " на " + dealt
-                            + ". Манна карты резко растёт: " + before + " → " + actor.mana + ".");
-                } else {
-                    state.log.add(actor.name + " бьёт " + target.name + " на " + dealt + ".");
-                }
-                boolean died = target.hp == 0;
-                if (died) {
-                    state.log.add(target.name + " падает.");
-                }
-                pushEvent(state, crit ? "CRIT" : "ATTACK", me, actor, actorSlot, enemy, target, targetSlot, skill.slot, null, "ATTACK", dealt, crit, false, died, "attack");
+            if ("ATTACK".equals(action)) {
+                requireReach(actor, enemy, target, false);
             }
         }
-        bringDeckToTable(me);
-        bringDeckToTable(enemy);
-        if (finishIfNeeded(battle, state, user.getId())) {
-            battle.setStateJson(write(state));
-            return battles.save(battle);
-        }
-        Long next = enemy.userId;
-        passTurn(battle, state, next);
+        BattleState.PendingAction pending = new BattleState.PendingAction();
+        pending.actorUserId = user.getId();
+        pending.actorSlot = actorSlot;
+        pending.action = action;
+        pending.skillSlot = skill.slot;
+        pending.targetSide = targetSide;
+        pending.targetSlot = targetSlot;
+        pending.hostile = hostile;
+        state.pending = pending;
+        state.phase = "DEFEND";
+        state.formationUsed = false;
+        BattleState.Fighter shown = "ALLY".equals(targetSide) ? me.boardCard(targetSlot) : enemy.boardCard(targetSlot);
+        state.log.add(actor.name + " заявляет действие против " + (shown == null ? "цели" : shown.name)
+                + ". Соперник видит цель, но не само действие.");
+        battle.setTurnUserId(enemy.userId);
+        battle.setTurnStartedAt(Instant.now());
         battle.setStateJson(write(state));
         CardBattle saved = battles.save(battle);
         playPracticeAi(saved);
@@ -283,16 +253,161 @@ public class CardBattleService {
             throw new BusinessException("Сейчас ход соперника.");
         }
         BattleState state = read(battle);
-        resolveSpell(state, user.getId(), handIndex, targetSide, targetSlot);
-        if (finishIfNeeded(battle, state, user.getId())) {
-            battle.setStateJson(write(state));
-            return battles.save(battle);
+        requirePhase(state, "DECLARE");
+        BattleState.Side me = state.sideOf(user.getId());
+        BattleState.Side enemy = state.opponentOf(user.getId());
+        if (me.spellHand == null || handIndex < 0 || handIndex >= me.spellHand.size()) {
+            throw new BusinessException("Выберите заклинание из руки.");
         }
-        passTurn(battle, state, state.opponentOf(user.getId()).userId);
+        BattleState.SpellCard spell = me.spellHand.get(handIndex);
+        BattleState.Fighter caster = spellCaster(me, spell.manaCost);
+        if (caster == null) {
+            throw new BusinessException("Нет живой карты, которая может заплатить манну за заклинание.");
+        }
+        boolean hostile = !"HEAL".equals(spell.spellType);
+        if (!hostile) {
+            if (!"ALLY".equals(targetSide)) {
+                throw new BusinessException("Лечение применяется к своей карте.");
+            }
+            BattleState.Fighter target = me.boardCard(targetSlot);
+            if (target == null || target.hp <= 0) {
+                throw new BusinessException("Выберите живую союзную цель.");
+            }
+        } else {
+            if (!"ENEMY".equals(targetSide)) {
+                throw new BusinessException("Заклинание бьёт по карте соперника.");
+            }
+            BattleState.Fighter target = enemy.boardCard(targetSlot);
+            if (target == null || target.hp <= 0) {
+                throw new BusinessException("Выберите живую вражескую цель.");
+            }
+        }
+        BattleState.PendingAction pending = new BattleState.PendingAction();
+        pending.actorUserId = user.getId();
+        pending.actorSlot = slotOf(me, caster);
+        pending.action = "SPELL";
+        pending.spellHandIndex = handIndex;
+        pending.targetSide = targetSide;
+        pending.targetSlot = targetSlot;
+        pending.hostile = hostile;
+        state.pending = pending;
+        state.phase = "DEFEND";
+        state.formationUsed = false;
+        BattleState.Fighter shown = "ALLY".equals(targetSide) ? me.boardCard(targetSlot) : enemy.boardCard(targetSlot);
+        state.log.add(me.username + " заявляет заклинание против " + (shown == null ? "цели" : shown.name)
+                + ". Соперник видит цель, но не само заклинание.");
+        battle.setTurnUserId(enemy.userId);
+        battle.setTurnStartedAt(Instant.now());
         battle.setStateJson(write(state));
         CardBattle saved = battles.save(battle);
         playPracticeAi(saved);
         return saved;
+    }
+
+    @Transactional
+    public CardBattle defend(
+            UserAccount user,
+            String publicId,
+            String action,
+            int actorSlot,
+            int skillSlot,
+            Integer spellHandIndex,
+            String targetSide,
+            int targetSlot
+    ) {
+        CardBattle battle = lockBattle(user, publicId);
+        expireIfNeeded(battle);
+        if (!"ACTIVE".equals(battle.getStatus())) {
+            throw new BusinessException("Бой уже закончен.");
+        }
+        if (!battle.getTurnUserId().equals(user.getId())) {
+            throw new BusinessException("Сейчас отвечает соперник.");
+        }
+        BattleState state = read(battle);
+        requirePhase(state, "DEFEND");
+        applyDefense(state, user.getId(), action, actorSlot, skillSlot, spellHandIndex, targetSide, targetSlot);
+        resolvePending(battle, state);
+        battle.setStateJson(write(state));
+        CardBattle saved = battles.save(battle);
+        playPracticeAi(saved);
+        return saved;
+    }
+
+    @Transactional
+    public CardBattle rearrange(UserAccount user, String publicId, int slotA, int slotB) {
+        CardBattle battle = lockBattle(user, publicId);
+        expireIfNeeded(battle);
+        if (!"ACTIVE".equals(battle.getStatus())) {
+            throw new BusinessException("Бой уже закончен.");
+        }
+        if (!battle.getTurnUserId().equals(user.getId())) {
+            throw new BusinessException("Сейчас ход соперника.");
+        }
+        BattleState state = read(battle);
+        requirePhase(state, "DECLARE");
+        if (state.formationUsed) {
+            throw new BusinessException("Строй уже меняли в этой заявке.");
+        }
+        BattleState.Side me = state.sideOf(user.getId());
+        BattleState.Fighter first = me.boardCard(slotA);
+        BattleState.Fighter second = me.boardCard(slotB);
+        if (first == null || second == null || first.hp <= 0 || second.hp <= 0) {
+            throw new BusinessException("Выберите две живые свои карты.");
+        }
+        if (slotA == slotB) {
+            first.row = "FRONT".equals(first.row) ? "BACK" : "FRONT";
+            clearGuard(me, first);
+            state.log.add(first.name + " переходит в " + ("FRONT".equals(first.row) ? "передний" : "задний") + " ряд.");
+        } else {
+            String row = first.row;
+            first.row = second.row;
+            second.row = row;
+            me.board.set(slotA, second);
+            me.board.set(slotB, first);
+            clearGuard(me, first);
+            clearGuard(me, second);
+            state.log.add(me.username + " меняет строй: " + first.name + " и " + second.name + ".");
+        }
+        state.formationUsed = true;
+        battle.setStateJson(write(state));
+        return battles.save(battle);
+    }
+
+    @Transactional
+    public CardBattle pursue(UserAccount user, String publicId, String choice) {
+        CardBattle battle = lockBattle(user, publicId);
+        expireIfNeeded(battle);
+        if (!"ACTIVE".equals(battle.getStatus())) {
+            return battle;
+        }
+        BattleState state = read(battle);
+        requirePhase(state, "PURSUIT");
+        if (!battle.getTurnUserId().equals(user.getId())) {
+            throw new BusinessException("Решение о преследовании принимает соперник.");
+        }
+        Long fleer = state.surrenderedUserId;
+        Long hunter = user.getId();
+        if ("RELEASE".equals(choice)) {
+            state.log.add(user.getUsername() + " отпускает соперника.");
+            close(battle, state, hunter, false);
+        } else if ("PURSUE".equals(choice)) {
+            int hunterRoll = rollPair(state, user.getUsername());
+            int fleerRoll = rollPair(state, game.username(fleer));
+            int guard = 0;
+            while (hunterRoll == fleerRoll && guard < 8) {
+                state.log.add("Кубики преследования равны. Бросок повторяется.");
+                hunterRoll = rollPair(state, user.getUsername());
+                fleerRoll = rollPair(state, game.username(fleer));
+                guard++;
+            }
+            Long winner = hunterRoll > fleerRoll ? hunter : fleer;
+            state.log.add("Преследование: " + hunterRoll + " против " + fleerRoll + ".");
+            close(battle, state, winner, false);
+        } else {
+            throw new BusinessException("Выберите: отпустить или преследовать.");
+        }
+        battle.setStateJson(write(state));
+        return battles.save(battle);
     }
 
     @Transactional
@@ -303,11 +418,20 @@ public class CardBattleService {
             return battle;
         }
         BattleState state = read(battle);
-        Long winner = battle.getPlayer1Id().equals(user.getId()) ? battle.getPlayer2Id() : battle.getPlayer1Id();
-        state.log.add(user.getUsername() + " сдаётся.");
-        close(battle, state, winner, false);
+        if ("PURSUIT".equals(state.phase)) {
+            return battle;
+        }
+        Long hunter = battle.getPlayer1Id().equals(user.getId()) ? battle.getPlayer2Id() : battle.getPlayer1Id();
+        state.phase = "PURSUIT";
+        state.pending = null;
+        state.surrenderedUserId = user.getId();
+        state.log.add(user.getUsername() + " сдаётся. Соперник решает: отпустить или преследовать.");
+        battle.setTurnUserId(hunter);
+        battle.setTurnStartedAt(Instant.now());
         battle.setStateJson(write(state));
-        return battles.save(battle);
+        CardBattle saved = battles.save(battle);
+        playPracticeAi(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -478,17 +602,34 @@ public class CardBattleService {
         }
         BattleState state = read(battle);
         String username = game.username(battle.getTurnUserId());
-        state.log.add(username + " не успел сделать ход за 2 минуты. Ход переходит сопернику.");
-        Long next = battle.getTurnUserId().equals(battle.getPlayer1Id()) ? battle.getPlayer2Id() : battle.getPlayer1Id();
-        passTurn(battle, state, next);
+        if ("PURSUIT".equals(state.phase)) {
+            state.log.add(username + " не решил вопрос преследования. Соперник отпущен.");
+            close(battle, state, battle.getTurnUserId(), false);
+        } else if ("DEFEND".equals(state.phase)) {
+            state.log.add(username + " не успел ответить. Защита пропущена.");
+            applyDefense(state, battle.getTurnUserId(), "SKIP", 0, 0, null, "ALLY", 0);
+            resolvePending(battle, state);
+        } else {
+            state.log.add(username + " не успел заявить действие за 2 минуты. Заявка переходит сопернику.");
+            Long next = battle.getTurnUserId().equals(battle.getPlayer1Id()) ? battle.getPlayer2Id() : battle.getPlayer1Id();
+            beginDeclare(battle, state, next);
+        }
         battle.setStateJson(write(state));
         battles.save(battle);
         playPracticeAi(battle);
     }
 
     private void passTurn(CardBattle battle, BattleState state, Long next) {
+        beginDeclare(battle, state, next);
+    }
+
+    private void beginDeclare(CardBattle battle, BattleState state, Long next) {
         battle.setTurnUserId(next);
         battle.setTurnStartedAt(Instant.now());
+        state.phase = "DECLARE";
+        state.attackerUserId = next;
+        state.pending = null;
+        state.formationUsed = false;
         state.round += 1;
         gainTurnMana(state.sideOf(next), state);
         tickCurses(state.sideOf(next), state);
@@ -516,6 +657,8 @@ public class CardBattleService {
         battle.setStatus("FINISHED");
         battle.setFinishedAt(Instant.now());
         battle.setWinnerId(winnerId);
+        buryFallen(state, state.p1, battle.isPractice());
+        buryFallen(state, state.p2, battle.isPractice());
         if (battle.isPractice()) {
             state.log.add("Тренировочный бой окончен. Рейтинг, награды и очки героя не меняются.");
             return;
@@ -662,6 +805,7 @@ public class CardBattleService {
         attachHero(all.get(0), userId);
         all.forEach(this::enrichSideFighter);
         side.board.addAll(all);
+        side.rowsReady = true;
         dealSpells(side, userId);
         return side;
     }
@@ -743,6 +887,7 @@ public class CardBattleService {
         fighter.maxMana = CardRules.MAX_MANA;
         fighter.imageUrl = card.imageUrl();
         fighter.heroCode = card.code();
+        fighter.row = CardRules.frontClass(card.classCode()) ? "FRONT" : "BACK";
         for (CardGameService.SkillLine skill : card.skills()) {
             if (!skill.open()) {
                 continue;
@@ -984,6 +1129,14 @@ public class CardBattleService {
             return;
         }
         BattleState state = read(battle);
+        if ("PURSUIT".equals(state.phase)) {
+            pursue(bot, battle.getPublicId(), random.nextBoolean() ? "PURSUE" : "RELEASE");
+            return;
+        }
+        if ("DEFEND".equals(state.phase)) {
+            defendAi(bot, battle, state);
+            return;
+        }
         AiSpell spell = chooseAiSpell(state.p2, state.p1);
         if (spell != null) {
             playSpell(bot, battle.getPublicId(), spell.handIndex, spell.targetSide, spell.targetSlot);
@@ -991,14 +1144,40 @@ public class CardBattleService {
         }
         AiMove move = chooseAiMove(state.p2, state.p1);
         if (move == null) {
-            state.log.add(bot.getUsername() + " пропускает ход.");
+            state.log.add(bot.getUsername() + " пропускает заявку.");
             pushEvent(state, "SKIP", state.p2, null, -1, state.p2, null, -1, 0, null, null, 0, false, false, false, "idle");
-            passTurn(battle, state, battle.getPlayer1Id());
+            beginDeclare(battle, state, battle.getPlayer1Id());
             battle.setStateJson(write(state));
             battles.save(battle);
             return;
         }
         act(bot, battle.getPublicId(), move.actorSlot, move.action, move.skillSlot, move.targetSide, move.targetSlot);
+    }
+
+    private void defendAi(UserAccount bot, CardBattle battle, BattleState state) {
+        BattleState.Fighter weakestAlly = weakestLiving(state.p2);
+        if (weakestAlly != null && weakestAlly.hp * 2 <= weakestAlly.maxHp) {
+            AiMove heal = findMove(state.p2, "HEAL", "ALLY", slotOf(state.p2, weakestAlly));
+            if (heal != null) {
+                defend(bot, battle.getPublicId(), "HEAL", heal.actorSlot, heal.skillSlot, null, "ALLY", heal.targetSlot);
+                return;
+            }
+            AiSpell spell = findSpell(state.p2, "HEAL", "ALLY", slotOf(state.p2, weakestAlly));
+            if (spell != null) {
+                defend(bot, battle.getPublicId(), "SPELL", 0, 0, spell.handIndex, "ALLY", spell.targetSlot);
+                return;
+            }
+        }
+        BattleState.PendingAction pending = state.pending;
+        if (pending != null && pending.hostile && "ENEMY".equals(pending.targetSide)) {
+            BattleState.Fighter threatened = state.p2.boardCard(pending.targetSlot);
+            BattleState.Fighter guard = findProtector(state.p2, threatened);
+            if (threatened != null && guard != null) {
+                defend(bot, battle.getPublicId(), "PROTECT", slotOf(state.p2, guard), 0, null, "ALLY", pending.targetSlot);
+                return;
+            }
+        }
+        defend(bot, battle.getPublicId(), "SKIP", 0, 0, null, "ALLY", 0);
     }
 
     private AiMove chooseAiMove(BattleState.Side me, BattleState.Side enemy) {
@@ -1013,8 +1192,17 @@ public class CardBattleService {
                 return heal;
             }
         }
-        AiMove attack = findMove(me, "ATTACK", "ENEMY", slotOf(enemy, weakestEnemy));
+        AiMove attack = findMove(me, "ATTACK", "ENEMY", slotOf(enemy, reachableTarget(me, enemy, weakestEnemy)));
         if (attack != null) {
+            BattleState.Fighter actor = me.boardCard(attack.actorSlot);
+            BattleState.Fighter target = enemy.boardCard(attack.targetSlot);
+            if (actor != null && target != null && !CardRules.reachesBackline(actor.classCode)
+                    && "BACK".equals(target.row) && livingFront(enemy)) {
+                BattleState.Fighter front = firstFront(enemy);
+                if (front != null) {
+                    return new AiMove(attack.actorSlot, attack.action, attack.skillSlot, "ENEMY", slotOf(enemy, front), attack.power);
+                }
+            }
             return attack;
         }
         AiMove curse = findMove(me, "CURSE", "ENEMY", slotOf(enemy, weakestEnemy));
@@ -1138,6 +1326,7 @@ public class CardBattleService {
         card.description = view.description();
         card.rarity = view.rarity();
         card.rarityLabel = view.rarityLabel();
+        card.direct = CardRules.directSpell(view.spellType());
         return card;
     }
 
@@ -1157,72 +1346,6 @@ public class CardBattleService {
         if (state != null) {
             state.log.add(side.username + " берёт заклинание из колоды. В руке " + side.spellHand.size() + ".");
         }
-    }
-
-    private void resolveSpell(BattleState state, Long userId, int handIndex, String targetSide, int targetSlot) {
-        BattleState.Side me = state.sideOf(userId);
-        BattleState.Side enemy = state.opponentOf(userId);
-        if (me.spellHand == null || handIndex < 0 || handIndex >= me.spellHand.size()) {
-            throw new BusinessException("Выберите заклинание из руки.");
-        }
-        BattleState.SpellCard spell = me.spellHand.get(handIndex);
-        BattleState.Fighter caster = spellCaster(me, spell.manaCost);
-        if (caster == null) {
-            throw new BusinessException("Нет живой карты, которая может заплатить манну за заклинание.");
-        }
-        if (caster.mana < spell.manaCost) {
-            throw new BusinessException("Не хватает манны. Нужно " + spell.manaCost + ", есть " + caster.mana + ".");
-        }
-        caster.mana -= spell.manaCost;
-        if ("HEAL".equals(spell.spellType)) {
-            if (!"ALLY".equals(targetSide)) {
-                throw new BusinessException("Лечение применяется к своей карте.");
-            }
-            BattleState.Fighter target = me.boardCard(targetSlot);
-            if (target == null || target.hp <= 0) {
-                throw new BusinessException("Выберите живую союзную цель.");
-            }
-            int healed = Math.min(spell.power, target.maxHp - target.hp);
-            target.hp += healed;
-            state.log.add(me.username + " играет «" + spell.name + "»: " + target.name + " восстанавливает " + healed + ".");
-            pushEvent(state, "SPELL_HEAL", me, caster, slotOf(me, caster), me, target, targetSlot, 0, spell.code, "HEAL", healed, false, false, false, "cast");
-        } else if ("WEAKEN".equals(spell.spellType) || "DOT".equals(spell.spellType)) {
-            if (!"ENEMY".equals(targetSide)) {
-                throw new BusinessException("Проклятие накладывается на карту соперника.");
-            }
-            BattleState.Fighter target = enemy.boardCard(targetSlot);
-            if (target == null || target.hp <= 0) {
-                throw new BusinessException("Выберите живую вражескую цель.");
-            }
-            BattleState.Curse curse = new BattleState.Curse();
-            curse.name = spell.name;
-            curse.kind = spell.spellType;
-            curse.power = spell.power;
-            curse.turnsLeft = Math.max(1, spell.durationTurns);
-            target.curses.add(curse);
-            state.log.add(me.username + " играет «" + spell.name + "» на " + target.name
-                    + " на " + curse.turnsLeft + " ход(а).");
-            pushEvent(state, "SPELL_CURSE", me, caster, slotOf(me, caster), enemy, target, targetSlot, 0, spell.code, spell.spellType, curse.power, false, false, false, "cast");
-        } else {
-            if (!"ENEMY".equals(targetSide)) {
-                throw new BusinessException("Заклинание бьёт по карте соперника.");
-            }
-            BattleState.Fighter target = enemy.boardCard(targetSlot);
-            if (target == null || target.hp <= 0) {
-                throw new BusinessException("Выберите живую вражескую цель.");
-            }
-            int dealt = CardRules.endureHit(spell.power, target.endurance);
-            target.hp = Math.max(0, target.hp - dealt);
-            state.log.add(me.username + " играет «" + spell.name + "» и наносит " + dealt + " урона " + target.name + ".");
-            boolean died = target.hp == 0;
-            if (died) {
-                state.log.add(target.name + " падает.");
-            }
-            pushEvent(state, "SPELL_ATTACK", me, caster, slotOf(me, caster), enemy, target, targetSlot, 0, spell.code, "ATTACK", dealt, false, false, died, "cast");
-        }
-        me.spellHand.remove(handIndex);
-        me.spellHandCount = me.spellHand.size();
-        state.log.add(caster.name + " тратит " + spell.manaCost + " манны на заклинание. Осталось " + caster.mana + ".");
     }
 
     private BattleState.Fighter spellCaster(BattleState.Side side, int cost) {
@@ -1257,6 +1380,7 @@ public class CardBattleService {
         }
         if (weakestEnemy != null) {
             AiSpell damage = findSpell(me, "DAMAGE", "ENEMY", slotOf(enemy, weakestEnemy));
+            // прямое заклинание само перехватит защитник при разборе
             if (damage != null) {
                 return damage;
             }
@@ -1349,6 +1473,497 @@ public class CardBattleService {
         if (state.events.size() > 40) {
             state.events = new ArrayList<>(state.events.subList(state.events.size() - 40, state.events.size()));
         }
+    }
+
+    public BattleState.PendingAction visiblePending(BattleState state, Long viewerId) {
+        if (state == null || state.pending == null) {
+            return null;
+        }
+        if (viewerId != null && viewerId.equals(state.pending.actorUserId)) {
+            BattleState.PendingAction copy = copyPending(state.pending);
+            copy.hidden = false;
+            return copy;
+        }
+        BattleState.PendingAction hidden = new BattleState.PendingAction();
+        hidden.actorUserId = state.pending.actorUserId;
+        hidden.actorSlot = state.pending.actorSlot;
+        hidden.targetSide = "ALLY".equals(state.pending.targetSide) ? "ENEMY" : "ALLY";
+        hidden.targetSlot = state.pending.targetSlot;
+        hidden.hostile = state.pending.hostile;
+        hidden.hidden = true;
+        hidden.action = "HIDDEN";
+        return hidden;
+    }
+
+    private BattleState.PendingAction copyPending(BattleState.PendingAction source) {
+        BattleState.PendingAction copy = new BattleState.PendingAction();
+        copy.actorUserId = source.actorUserId;
+        copy.actorSlot = source.actorSlot;
+        copy.action = source.action;
+        copy.skillSlot = source.skillSlot;
+        copy.spellHandIndex = source.spellHandIndex;
+        copy.targetSide = source.targetSide;
+        copy.targetSlot = source.targetSlot;
+        copy.hostile = source.hostile;
+        copy.hidden = source.hidden;
+        copy.defendBonus = source.defendBonus;
+        return copy;
+    }
+
+    private void requirePhase(BattleState state, String phase) {
+        if (state.phase == null || !phase.equals(state.phase)) {
+            throw new BusinessException("Сейчас другая фаза боя.");
+        }
+    }
+
+    private void restoreRows(BattleState.Side side) {
+        if (side == null || side.board == null) {
+            return;
+        }
+        if (side.rowsReady) {
+            for (BattleState.Fighter fighter : side.board) {
+                if (fighter != null && (fighter.row == null || fighter.row.isBlank())) {
+                    fighter.row = CardRules.frontClass(fighter.classCode) ? "FRONT" : "BACK";
+                }
+            }
+            return;
+        }
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter != null) {
+                fighter.row = CardRules.frontClass(fighter.classCode) ? "FRONT" : "BACK";
+            }
+        }
+        side.rowsReady = true;
+    }
+
+    private void requireReach(BattleState.Fighter actor, BattleState.Side enemy, BattleState.Fighter target, boolean spell) {
+        if (spell || CardRules.reachesBackline(actor.classCode)) {
+            return;
+        }
+        if ("BACK".equals(target.row) && livingFront(enemy)) {
+            throw new BusinessException("Сначала нужно пробить передний ряд.");
+        }
+    }
+
+    private boolean livingFront(BattleState.Side side) {
+        if (side == null || side.board == null) {
+            return false;
+        }
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter != null && fighter.hp > 0 && "FRONT".equals(fighter.row)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void applyDefense(
+            BattleState state,
+            Long userId,
+            String action,
+            int actorSlot,
+            int skillSlot,
+            Integer spellHandIndex,
+            String targetSide,
+            int targetSlot
+    ) {
+        BattleState.Side me = state.sideOf(userId);
+        if (action == null || action.isBlank() || "SKIP".equals(action)) {
+            state.log.add(me.username + " не усиливает защиту.");
+            return;
+        }
+        if ("PROTECT".equals(action)) {
+            BattleState.Fighter guard = me.boardCard(actorSlot);
+            BattleState.Fighter ally = me.boardCard(targetSlot);
+            if (guard == null || guard.hp <= 0 || !CardRules.canProtect(guard.classCode)) {
+                throw new BusinessException("Закрыть союзника могут танк, воин и маг.");
+            }
+            if (ally == null || ally.hp <= 0) {
+                throw new BusinessException("Выберите живого союзника для защиты.");
+            }
+            clearGuard(me, guard);
+            guard.row = "FRONT";
+            guard.guardingCardId = ally.playerCardId;
+            ally.guardedByCardId = guard.playerCardId;
+            state.log.add(guard.name + " встаёт на защиту перед " + ally.name + ".");
+            pushEvent(state, "GUARD", me, guard, actorSlot, me, ally, targetSlot, 0, null, "GUARD", 0, false, false, false, "cast");
+            return;
+        }
+        if ("SPELL".equals(action)) {
+            if (spellHandIndex == null) {
+                throw new BusinessException("Выберите заклинание защиты.");
+            }
+            resolveSpell(state, userId, spellHandIndex, "ALLY", targetSlot);
+            return;
+        }
+        if ("HEAL".equals(action)) {
+            BattleState.Fighter actor = me.boardCard(actorSlot);
+            if (actor == null || actor.hp <= 0) {
+                throw new BusinessException("Выберите живую свою карту на столе.");
+            }
+            BattleState.SkillView skill = skillOf(actor, skillSlot, "HEAL");
+            int cost = skill.manaCost > 0 ? skill.manaCost : CardRules.manaCost(skill.slot, skill.skillType);
+            if (actor.mana < cost) {
+                throw new BusinessException("Не хватает манны. Нужно " + cost + ", есть " + actor.mana + ".");
+            }
+            BattleState.Fighter target = me.boardCard(targetSlot);
+            if (target == null || target.hp <= 0) {
+                throw new BusinessException("Выберите живую союзную цель.");
+            }
+            actor.mana -= cost;
+            int healed = Math.min(skill.power, target.maxHp - target.hp);
+            target.hp += healed;
+            state.log.add(actor.name + " в защите лечит " + target.name + " на " + healed + ".");
+            pushEvent(state, "HEAL", me, actor, actorSlot, me, target, targetSlot, skill.slot, null, "HEAL", healed, false, false, false, "cast");
+            return;
+        }
+        if ("BUFF".equals(action)) {
+            BattleState.Fighter ally = me.boardCard(targetSlot);
+            if (ally == null || ally.hp <= 0) {
+                throw new BusinessException("Выберите живого союзника для усиления.");
+            }
+            if (state.pending != null) {
+                state.pending.defendBonus = 2;
+            }
+            state.log.add(ally.name + " усиливает защиту. К защите добавится 2.");
+            pushEvent(state, "BUFF", me, ally, targetSlot, me, ally, targetSlot, 0, null, "BUFF", 2, false, false, false, "cast");
+            return;
+        }
+        throw new BusinessException("На защите можно усилить, полечить, закрыть союзника или пропустить.");
+    }
+
+    private void resolvePending(CardBattle battle, BattleState state) {
+        BattleState.PendingAction pending = state.pending;
+        if (pending == null) {
+            beginDeclare(battle, state, state.opponentOf(battle.getTurnUserId()).userId);
+            return;
+        }
+        BattleState.Side actorSide = state.sideOf(pending.actorUserId);
+        BattleState.Side targetSide = "ALLY".equals(pending.targetSide) ? actorSide : state.opponentOf(pending.actorUserId);
+        BattleState.Fighter actor = actorSide.boardCard(pending.actorSlot);
+        BattleState.Fighter target = targetSide.boardCard(pending.targetSlot);
+        boolean hit = true;
+        boolean crit = false;
+        if (pending.hostile) {
+            BattleState.Clash clash = new BattleState.Clash();
+            clash.attackDie1 = CardRules.rollDie(random);
+            clash.attackDie2 = CardRules.rollDie(random);
+            clash.defendDie1 = CardRules.rollDie(random);
+            clash.defendDie2 = CardRules.rollDie(random);
+            clash.attackTotal = clash.attackDie1 + clash.attackDie2;
+            clash.defendTotal = clash.defendDie1 + clash.defendDie2 + Math.max(0, pending.defendBonus);
+            clash.contested = true;
+            clash.hit = clash.attackTotal > clash.defendTotal;
+            hit = clash.hit;
+            crit = hit && clash.attackDie1 == clash.attackDie2;
+            clash.summary = "Атака " + clash.attackTotal + " против защиты " + clash.defendTotal
+                    + (pending.defendBonus > 0 ? " (усиление +" + pending.defendBonus + ")" : "")
+                    + (hit ? ". Удар прошёл." : ". Защита удержала.");
+            state.lastClash = clash;
+            state.log.add(clash.summary + " Кубики атаки " + clash.attackDie1 + "+" + clash.attackDie2
+                    + ", защиты " + clash.defendDie1 + "+" + clash.defendDie2 + ".");
+            if (hit && target != null) {
+                BattleState.Fighter intercepted = intercept(actorSide, targetSide, actor, target, pending);
+                if (intercepted != null && intercepted != target) {
+                    state.log.add(intercepted.name + " принимает удар вместо " + target.name + ".");
+                    target = intercepted;
+                    pending.targetSlot = slotOf(targetSide, intercepted);
+                }
+            }
+        } else {
+            state.lastClash = null;
+        }
+        if (!hit) {
+            if (actor != null && target != null) {
+                pushEvent(state, "MISS", actorSide, actor, pending.actorSlot, targetSide, target, pending.targetSlot,
+                        pending.skillSlot, null, pending.action, 0, false, true, false, "attack");
+            }
+        } else if ("SPELL".equals(pending.action)) {
+            if (pending.spellHandIndex != null) {
+                resolveSpellAt(state, pending.actorUserId, pending.spellHandIndex, pending.targetSide, pending.targetSlot, target);
+            }
+        } else {
+            resolveSkillAt(state, pending, actor, target, crit);
+        }
+        Long nextAttacker = state.opponentOf(pending.actorUserId).userId;
+        state.pending = null;
+        if (finishIfNeeded(battle, state, pending.actorUserId)) {
+            return;
+        }
+        beginDeclare(battle, state, nextAttacker);
+    }
+
+    private void resolveSkillAt(
+            BattleState state,
+            BattleState.PendingAction pending,
+            BattleState.Fighter actor,
+            BattleState.Fighter target,
+            boolean crit
+    ) {
+        BattleState.Side me = state.sideOf(pending.actorUserId);
+        BattleState.Side enemy = state.opponentOf(pending.actorUserId);
+        if (actor == null || actor.hp <= 0 || target == null || target.hp <= 0) {
+            state.log.add("Заявленное действие сорвалось: цель или исполнитель уже пали.");
+            return;
+        }
+        BattleState.SkillView skill = skillOf(actor, pending.skillSlot, pending.action);
+        int cost = skill.manaCost > 0 ? skill.manaCost : CardRules.manaCost(skill.slot, skill.skillType);
+        if (actor.mana < cost) {
+            state.log.add(actor.name + " не может оплатить заявленное действие.");
+            return;
+        }
+        actor.mana -= cost;
+        state.log.add(actor.name + " тратит " + cost + " манны. Осталось " + actor.mana + ".");
+        if ("HEAL".equals(pending.action)) {
+            int healed = Math.min(skill.power, target.maxHp - target.hp);
+            target.hp += healed;
+            state.log.add(actor.name + " лечит " + target.name + " на " + healed + ".");
+            pushEvent(state, "HEAL", me, actor, pending.actorSlot, me, target, pending.targetSlot, skill.slot, null, "HEAL", healed, false, false, false, "cast");
+            return;
+        }
+        if ("CURSE".equals(pending.action)) {
+            BattleState.Curse curse = new BattleState.Curse();
+            curse.name = skill.name;
+            curse.kind = curseKind(skill);
+            curse.power = skill.power;
+            curse.turnsLeft = Math.max(1, skill.durationTurns);
+            target.curses.add(curse);
+            state.log.add(actor.name + " накладывает «" + skill.name + "» на " + target.name
+                    + " на " + curse.turnsLeft + " ход(а).");
+            pushEvent(state, "CURSE", me, actor, pending.actorSlot, enemy, target, pending.targetSlot, skill.slot, null, "CURSE", curse.power, false, false, false, "cast");
+            return;
+        }
+        int dealt = hit(actor, target, skill.power);
+        if (target.hero) {
+            dealt = Math.max(1, dealt - HeroTree.guard(target.heroCode, target.wardRank));
+        }
+        dealt = CardRules.endureHit(dealt, target.endurance);
+        if (crit) {
+            dealt = Math.max(dealt + 1, (int) Math.ceil(dealt * 1.5));
+        }
+        target.hp = Math.max(0, target.hp - dealt);
+        if (crit) {
+            int before = actor.mana;
+            actor.mana = CardRules.gainMana(actor.mana, CardRules.CRIT_MANA);
+            state.log.add(actor.name + " наносит критический удар " + target.name + " на " + dealt
+                    + ". Манна карты резко растёт: " + before + " → " + actor.mana + ".");
+        } else {
+            state.log.add(actor.name + " бьёт " + target.name + " на " + dealt + ".");
+        }
+        boolean died = target.hp == 0;
+        if (died) {
+            state.log.add(target.name + " падает.");
+            clearGuard(enemy, target);
+            clearGuard(me, target);
+        }
+        pushEvent(state, crit ? "CRIT" : "ATTACK", me, actor, pending.actorSlot, enemy, target, pending.targetSlot, skill.slot, null, "ATTACK", dealt, crit, false, died, "attack");
+    }
+
+    private void resolveSpell(BattleState state, Long userId, int handIndex, String targetSide, int targetSlot) {
+        resolveSpellAt(state, userId, handIndex, targetSide, targetSlot, null);
+    }
+
+    private void resolveSpellAt(
+            BattleState state,
+            Long userId,
+            int handIndex,
+            String targetSide,
+            int targetSlot,
+            BattleState.Fighter forcedTarget
+    ) {
+        BattleState.Side me = state.sideOf(userId);
+        BattleState.Side enemy = state.opponentOf(userId);
+        if (me.spellHand == null || handIndex < 0 || handIndex >= me.spellHand.size()) {
+            throw new BusinessException("Выберите заклинание из руки.");
+        }
+        BattleState.SpellCard spell = me.spellHand.get(handIndex);
+        BattleState.Fighter caster = spellCaster(me, spell.manaCost);
+        if (caster == null) {
+            throw new BusinessException("Нет живой карты, которая может заплатить манну за заклинание.");
+        }
+        if (caster.mana < spell.manaCost) {
+            throw new BusinessException("Не хватает манны. Нужно " + spell.manaCost + ", есть " + caster.mana + ".");
+        }
+        caster.mana -= spell.manaCost;
+        if ("HEAL".equals(spell.spellType)) {
+            if (!"ALLY".equals(targetSide)) {
+                throw new BusinessException("Лечение применяется к своей карте.");
+            }
+            BattleState.Fighter target = me.boardCard(targetSlot);
+            if (target == null || target.hp <= 0) {
+                throw new BusinessException("Выберите живую союзную цель.");
+            }
+            int healed = Math.min(spell.power, target.maxHp - target.hp);
+            target.hp += healed;
+            state.log.add(me.username + " играет «" + spell.name + "»: " + target.name + " восстанавливает " + healed + ".");
+            pushEvent(state, "SPELL_HEAL", me, caster, slotOf(me, caster), me, target, targetSlot, 0, spell.code, "HEAL", healed, false, false, false, "cast");
+        } else if ("WEAKEN".equals(spell.spellType) || "DOT".equals(spell.spellType)) {
+            if (!"ENEMY".equals(targetSide)) {
+                throw new BusinessException("Проклятие накладывается на карту соперника.");
+            }
+            BattleState.Fighter target = forcedTarget != null ? forcedTarget : enemy.boardCard(targetSlot);
+            if (target == null || target.hp <= 0) {
+                throw new BusinessException("Выберите живую вражескую цель.");
+            }
+            BattleState.Curse curse = new BattleState.Curse();
+            curse.name = spell.name;
+            curse.kind = spell.spellType;
+            curse.power = spell.power;
+            curse.turnsLeft = Math.max(1, spell.durationTurns);
+            target.curses.add(curse);
+            state.log.add(me.username + " играет «" + spell.name + "» на " + target.name
+                    + " на " + curse.turnsLeft + " ход(а).");
+            pushEvent(state, "SPELL_CURSE", me, caster, slotOf(me, caster), enemy, target, slotOf(enemy, target), 0, spell.code, spell.spellType, curse.power, false, false, false, "cast");
+        } else {
+            if (!"ENEMY".equals(targetSide)) {
+                throw new BusinessException("Заклинание бьёт по карте соперника.");
+            }
+            BattleState.Fighter target = forcedTarget != null ? forcedTarget : enemy.boardCard(targetSlot);
+            if (target == null || target.hp <= 0) {
+                throw new BusinessException("Выберите живую вражескую цель.");
+            }
+            int dealt = CardRules.endureHit(spell.power, target.endurance);
+            target.hp = Math.max(0, target.hp - dealt);
+            state.log.add(me.username + " играет «" + spell.name + "» и наносит " + dealt + " урона " + target.name + ".");
+            boolean died = target.hp == 0;
+            if (died) {
+                state.log.add(target.name + " падает.");
+                clearGuard(enemy, target);
+            }
+            pushEvent(state, "SPELL_ATTACK", me, caster, slotOf(me, caster), enemy, target, slotOf(enemy, target), 0, spell.code, "ATTACK", dealt, false, false, died, "cast");
+        }
+        me.spellHand.remove(handIndex);
+        me.spellHandCount = me.spellHand.size();
+        state.log.add(caster.name + " тратит " + spell.manaCost + " манны на заклинание. Осталось " + caster.mana + ".");
+    }
+
+    private BattleState.Fighter intercept(
+            BattleState.Side actorSide,
+            BattleState.Side targetSide,
+            BattleState.Fighter actor,
+            BattleState.Fighter target,
+            BattleState.PendingAction pending
+    ) {
+        boolean spell = "SPELL".equals(pending.action);
+        boolean direct = !spell || CardRules.directSpell(spellTypeOf(actorSide, pending));
+        if (spell && !direct) {
+            return target;
+        }
+        if (target.guardedByCardId != null) {
+            BattleState.Fighter guard = findByCardId(targetSide, target.guardedByCardId);
+            if (guard != null && guard.hp > 0 && guard != target) {
+                return guard;
+            }
+        }
+        if (direct && "BACK".equals(target.row) && livingFront(targetSide)
+                && (spell || actor == null || !CardRules.reachesBackline(actor.classCode))) {
+            return firstFront(targetSide);
+        }
+        return target;
+    }
+
+    private String spellTypeOf(BattleState.Side side, BattleState.PendingAction pending) {
+        if (side.spellHand == null || pending.spellHandIndex == null
+                || pending.spellHandIndex < 0 || pending.spellHandIndex >= side.spellHand.size()) {
+            return "DAMAGE";
+        }
+        return side.spellHand.get(pending.spellHandIndex).spellType;
+    }
+
+    private BattleState.Fighter reachableTarget(BattleState.Side me, BattleState.Side enemy, BattleState.Fighter preferred) {
+        if (preferred == null) {
+            return firstFront(enemy);
+        }
+        boolean anyRanged = false;
+        for (BattleState.Fighter fighter : me.board) {
+            if (fighter != null && fighter.hp > 0 && CardRules.reachesBackline(fighter.classCode)) {
+                anyRanged = true;
+                break;
+            }
+        }
+        if (!anyRanged && "BACK".equals(preferred.row) && livingFront(enemy)) {
+            BattleState.Fighter front = firstFront(enemy);
+            return front == null ? preferred : front;
+        }
+        return preferred;
+    }
+
+    private BattleState.Fighter firstFront(BattleState.Side side) {
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter != null && fighter.hp > 0 && "FRONT".equals(fighter.row)) {
+                return fighter;
+            }
+        }
+        return weakestLiving(side);
+    }
+
+    private BattleState.Fighter findByCardId(BattleState.Side side, Long cardId) {
+        if (side == null || cardId == null) {
+            return null;
+        }
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter != null && cardId.equals(fighter.playerCardId)) {
+                return fighter;
+            }
+        }
+        return null;
+    }
+
+    private BattleState.Fighter findProtector(BattleState.Side side, BattleState.Fighter threatened) {
+        if (side == null || threatened == null) {
+            return null;
+        }
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter != null && fighter.hp > 0 && fighter != threatened && CardRules.canProtect(fighter.classCode)) {
+                return fighter;
+            }
+        }
+        return null;
+    }
+
+    private void clearGuard(BattleState.Side side, BattleState.Fighter fighter) {
+        if (side == null || fighter == null) {
+            return;
+        }
+        if (fighter.guardingCardId != null) {
+            BattleState.Fighter ally = findByCardId(side, fighter.guardingCardId);
+            if (ally != null) {
+                ally.guardedByCardId = null;
+            }
+            fighter.guardingCardId = null;
+        }
+        if (fighter.guardedByCardId != null) {
+            BattleState.Fighter guard = findByCardId(side, fighter.guardedByCardId);
+            if (guard != null) {
+                guard.guardingCardId = null;
+            }
+            fighter.guardedByCardId = null;
+        }
+    }
+
+    private void buryFallen(BattleState state, BattleState.Side side, boolean practice) {
+        if (practice || side == null || side.userId == null) {
+            return;
+        }
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter == null || fighter.hp > 0 || fighter.hero) {
+                continue;
+            }
+            game.buryFallenCard(side.userId, fighter.playerCardId);
+            state.log.add(fighter.name + " погибает и покидает коллекцию.");
+        }
+        BattleState.Fighter hero = side.hero();
+        if (hero != null && hero.hp <= 0) {
+            state.log.add(hero.name + " возвращается в колоду.");
+        }
+    }
+
+    private int rollPair(BattleState state, String username) {
+        int first = CardRules.rollDie(random);
+        int second = CardRules.rollDie(random);
+        int total = first + second;
+        state.log.add(username + " бросает " + first + "+" + second + " = " + total + ".");
+        return total;
     }
 
     private String write(BattleState state) {

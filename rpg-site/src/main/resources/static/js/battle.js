@@ -15,7 +15,11 @@ let state = {
     events: boot.events || [],
     eventSeq: boot.eventSeq || 0,
     drop: boot.drop || null,
-    practice: !!boot.practice
+    practice: !!boot.practice,
+    phase: boot.phase || 'DECLARE',
+    pending: boot.pending || null,
+    lastClash: boot.lastClash || null,
+    formationUsed: !!boot.formationUsed
 };
 
 let dropOpened = false;
@@ -36,6 +40,12 @@ let lastEventSeq = state.eventSeq || 0;
 let animating = false;
 let pendingState = null;
 let skipBoardEffects = false;
+let formationPick = null;
+let formationMode = false;
+let defendMode = null;
+let defendActor = null;
+let defendSkill = null;
+let defendSpell = null;
 
 function headers() {
     return { [csrfHeader]: csrf };
@@ -43,7 +53,9 @@ function headers() {
 
 async function post(path, fields) {
     const body = new FormData();
-    Object.entries(fields || {}).forEach(([key, value]) => body.append(key, value));
+    Object.entries(fields || {}).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) body.append(key, value);
+    });
     const response = await fetch(path, {
         method: 'POST',
         body,
@@ -186,7 +198,10 @@ function fighterButton(card, side, slot) {
     button.type = 'button';
     button.className = 'fighter ' + (side === 'ALLY' ? 'ally' : 'enemy')
         + (card.raceCode ? ' race-' + card.raceCode : '')
-        + (card.rarity ? ' rarity-' + card.rarity : '');
+        + (card.rarity ? ' rarity-' + card.rarity : '')
+        + (card.row === 'FRONT' ? ' row-front' : ' row-back')
+        + (card.guardingCardId ? ' guarding' : '')
+        + (card.guardedByCardId ? ' guarded' : '');
     button.dataset.side = side;
     button.dataset.slot = String(slot);
     button.dataset.cardId = String(card.playerCardId);
@@ -206,6 +221,7 @@ function fighterButton(card, side, slot) {
         + '<span class="card-badge card-vitals"><span>HP ' + escapeHtml(card.hp + '/' + card.maxHp)
         + '</span><span>Мана ' + escapeHtml((card.mana || 0) + '/' + (card.maxMana || 10)) + '</span></span></span>'
         + '<span class="card-face-caption"><strong class="card-face-name">' + escapeHtml(card.name) + '</strong>'
+        + (card.guardingCardId ? '<span class="guard-mark">Защита</span>' : '')
         + curseMarks(card) + '</span></span>'
         + '<span class="card-back" aria-hidden="true"><span class="card-back-mark">Пала</span></span></span>';
     button.addEventListener('click', () => onFighterClick(button));
@@ -232,8 +248,9 @@ function fitBattleCards() {
     if (!table || !row) return;
     const ratio = 5 / 7;
     const gap = 8;
-    const count = Math.max(row.children.length, 1);
-    const rowH = row.clientHeight > 40 ? row.clientHeight : 96;
+    const ranks = [...row.querySelectorAll('.battle-rank')];
+    const count = Math.max(...ranks.map(rank => rank.children.length), 1);
+    const rowH = row.clientHeight > 40 ? Math.floor((row.clientHeight - 4) / Math.max(ranks.length, 1)) : 96;
     const rowW = row.clientWidth > 80 ? row.clientWidth : 180;
     let cardH = rowH;
     let cardW = cardH * ratio;
@@ -410,7 +427,7 @@ function tableCards(side) {
 
 function boardKey() {
     const pack = side => tableCards(side).map(card =>
-        [card.playerCardId, card.hp, card.mana, (card.curses || []).map(curse => curse.turnsLeft).join('.')].join(':')
+        [card.playerCardId, card.hp, card.mana, card.row || '', card.guardingCardId || '', (card.curses || []).map(curse => curse.turnsLeft).join('.')].join(':')
     ).join('|');
     return pack(state.me) + '/' + pack(state.enemy);
 }
@@ -421,6 +438,44 @@ function hpMap() {
         map[card.playerCardId] = card.hp;
     });
     return map;
+}
+
+function fillBoard(board, side, label, enemy) {
+    const back = document.createElement('div');
+    const front = document.createElement('div');
+    back.className = 'battle-rank rank-back';
+    front.className = 'battle-rank rank-front';
+    if (enemy) {
+        board.appendChild(back);
+        board.appendChild(front);
+    } else {
+        board.appendChild(front);
+        board.appendChild(back);
+    }
+    tableCards(side).forEach((card, slot) => {
+        const node = fighterButton(card, label, slot);
+        (card.row === 'FRONT' ? front : back).appendChild(node);
+    });
+}
+
+function markThreatened() {
+    document.querySelectorAll('.fighter.threatened').forEach(node => node.classList.remove('threatened'));
+    if (!state.pending || state.phase !== 'DEFEND') return;
+    const side = state.pending.targetSide === 'ALLY' ? 'ALLY' : 'ENEMY';
+    const node = document.querySelector('.fighter[data-side="' + side + '"][data-slot="' + state.pending.targetSlot + '"]');
+    if (node) node.classList.add('threatened');
+}
+
+function renderClash() {
+    const line = document.getElementById('clashLine');
+    if (!line) return;
+    if (state.lastClash && state.lastClash.summary) {
+        line.hidden = false;
+        line.textContent = state.lastClash.summary;
+    } else {
+        line.hidden = true;
+        line.textContent = '';
+    }
 }
 
 function renderBoards(before) {
@@ -436,8 +491,9 @@ function renderBoards(before) {
     const allyBoard = document.getElementById('allyBoard');
     enemyBoard.innerHTML = '';
     allyBoard.innerHTML = '';
-    tableCards(state.enemy).forEach((card, slot) => enemyBoard.appendChild(fighterButton(card, 'ENEMY', slot)));
-    tableCards(state.me).forEach((card, slot) => allyBoard.appendChild(fighterButton(card, 'ALLY', slot)));
+    fillBoard(enemyBoard, state.enemy, 'ENEMY', true);
+    fillBoard(allyBoard, state.me, 'ALLY', false);
+    markThreatened();
     fitBattleCards();
     requestAnimationFrame(() => {
         fitBattleCards();
@@ -615,8 +671,58 @@ function renderHint() {
         }
         return;
     }
+    renderPhaseActions();
+    if (state.phase === 'PURSUIT') {
+        hint.textContent = state.myTurn
+            ? 'Соперник сдался. Отпустите его или преследуйте броском двух кубиков.'
+            : 'Вы сдались. Соперник решает, преследовать ли вас.';
+        return;
+    }
     if (!state.myTurn) {
-        hint.textContent = 'Ход соперника. Если он не пойдёт за 2 минуты, ход вернётся вам.';
+        hint.textContent = state.phase === 'DEFEND'
+            ? 'Соперник отвечает на вашу заявку.'
+            : 'Ход соперника. Если он не пойдёт за 2 минуты, ход вернётся вам.';
+        return;
+    }
+    if (state.phase === 'DEFEND') {
+        const pending = state.pending || {};
+        const target = pending.targetSide === 'ALLY'
+            ? tableCards(state.me)[pending.targetSlot]
+            : tableCards(state.enemy)[pending.targetSlot];
+        hint.textContent = 'Соперник направил действие на ' + ((target && target.name) || 'цель')
+            + '. Само действие скрыто. Усильте, полечите, закройте союзника или пропустите.';
+        if (defendMode === 'BUFF') {
+            hint.textContent = 'Кликните союзника, чью защиту усиливаете.';
+        } else if (defendMode === 'PROTECT' && defendActor == null) {
+            hint.textContent = 'Выберите танка, воина или мага, который встанет на защиту.';
+        } else if (defendMode === 'PROTECT') {
+            hint.textContent = 'Кликните союзника, которого закрываете.';
+        } else if (defendMode === 'HEAL' && defendSkill == null && defendSpell == null) {
+            hint.textContent = 'Выберите карту или заклинание лечения.';
+        } else if (defendMode === 'HEAL') {
+            hint.textContent = 'Кликните союзника, которого лечите.';
+        }
+        if (defendMode === 'HEAL' && defendActor != null) {
+            const card = tableCards(state.me)[defendActor];
+            (card && card.skills || []).forEach(skill => {
+                if (skill.skillType !== 'HEAL') return;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'skill-mini' + (defendSkill === skill.slot ? ' selected' : '');
+                btn.textContent = skill.name;
+                btn.addEventListener('click', () => {
+                    defendSkill = skill.slot;
+                    renderHint();
+                });
+                skills.appendChild(btn);
+            });
+        }
+        return;
+    }
+    if (formationMode) {
+        hint.textContent = formationPick == null
+            ? 'Кликните первую свою карту для смены строя.'
+            : 'Кликните вторую свою карту. Повторный клик по той же карте меняет ряд.';
         return;
     }
     if (spellIndex != null) {
@@ -718,6 +824,12 @@ function paintState(next) {
         action = null;
         skillSlot = null;
         spellIndex = null;
+        formationPick = null;
+        formationMode = false;
+        defendMode = null;
+        defendActor = null;
+        defendSkill = null;
+        defendSpell = null;
     }
     renderBoards(before);
     renderSpells();
@@ -726,6 +838,7 @@ function paintState(next) {
     renderReward();
     renderHint();
     renderSkillWidget();
+    renderClash();
     updateClock();
     animateNewMoves();
     document.getElementById('surrender').hidden = state.status !== 'ACTIVE';
@@ -758,7 +871,9 @@ function renderSpells() {
             button.innerHTML = '<strong>' + spell.name + '</strong><span>' + spell.manaCost + ' манны</span><span>'
                 + (spell.description || '') + '</span>';
         }
-        button.disabled = state.status !== 'ACTIVE' || !state.myTurn || animating;
+        button.disabled = state.status !== 'ACTIVE' || !state.myTurn || animating
+            || (state.phase === 'DEFEND' && spell.spellType !== 'HEAL')
+            || state.phase === 'PURSUIT';
         button.addEventListener('mouseenter', () => {
             hoverSpell = spell;
             hoverSkill = null;
@@ -771,6 +886,14 @@ function renderSpells() {
         if (hoveredSpellKey && (spell.code || spell.name) === hoveredSpellKey) hoverSpell = spell;
         button.addEventListener('click', () => {
             if (animating || state.status !== 'ACTIVE' || !state.myTurn) return;
+            if (state.phase === 'DEFEND') {
+                if (spell.spellType !== 'HEAL') return;
+                defendMode = 'HEAL';
+                defendSpell = index;
+                defendSkill = null;
+                renderHint();
+                return;
+            }
             spellIndex = index;
             actorSlot = null;
             action = null;
@@ -788,6 +911,23 @@ function onFighterClick(button) {
     if (button.classList.contains('dead') || Number(button.dataset.hp) <= 0) return;
     const side = button.dataset.side;
     const slot = Number(button.dataset.slot);
+    if (state.phase === 'PURSUIT') return;
+    if (state.phase === 'DEFEND') {
+        onDefendClick(side, slot);
+        return;
+    }
+    if (formationMode && side === 'ALLY') {
+        if (formationPick == null) {
+            formationPick = slot;
+            renderHint();
+            return;
+        }
+        post('/cards/battle/' + battleId + '/formation', { slotA: formationPick, slotB: slot }).then(() => {
+            formationPick = null;
+            formationMode = false;
+        });
+        return;
+    }
     if (spellIndex != null) {
         const spell = ((state.me && state.me.spellHand) || [])[spellIndex];
         if (!spell) return;
@@ -836,6 +976,126 @@ function onFighterClick(button) {
         skillSlot = null;
         spellIndex = null;
     });
+}
+
+function onDefendClick(side, slot) {
+    if (side !== 'ALLY') return;
+    if (defendMode === 'BUFF') {
+        post('/cards/battle/' + battleId + '/defend', {
+            action: 'BUFF',
+            actorSlot: slot,
+            skillSlot: 0,
+            targetSide: 'ALLY',
+            targetSlot: slot
+        }).then(() => {
+            defendMode = null;
+        });
+        return;
+    }
+    if (defendMode === 'PROTECT') {
+        if (defendActor == null) {
+            defendActor = slot;
+            renderHint();
+            return;
+        }
+        post('/cards/battle/' + battleId + '/defend', {
+            action: 'PROTECT',
+            actorSlot: defendActor,
+            skillSlot: 0,
+            targetSide: 'ALLY',
+            targetSlot: slot
+        }).then(() => {
+            defendMode = null;
+            defendActor = null;
+        });
+        return;
+    }
+    if (defendMode === 'HEAL') {
+        if (defendSpell != null) {
+            post('/cards/battle/' + battleId + '/defend', {
+                action: 'SPELL',
+                actorSlot: slot,
+                skillSlot: 0,
+                spellHandIndex: defendSpell,
+                targetSide: 'ALLY',
+                targetSlot: slot
+            }).then(() => {
+                defendMode = null;
+                defendSpell = null;
+            });
+            return;
+        }
+        if (defendActor == null) {
+            defendActor = slot;
+            renderHint();
+            return;
+        }
+        if (defendSkill == null) return;
+        post('/cards/battle/' + battleId + '/defend', {
+            action: 'HEAL',
+            actorSlot: defendActor,
+            skillSlot: defendSkill,
+            targetSide: 'ALLY',
+            targetSlot: slot
+        }).then(() => {
+            defendMode = null;
+            defendActor = null;
+            defendSkill = null;
+        });
+    }
+}
+
+function renderPhaseActions() {
+    const box = document.getElementById('phaseActions');
+    if (!box) return;
+    box.innerHTML = '';
+    if (state.status !== 'ACTIVE' || !state.myTurn || animating) return;
+    if (state.phase === 'PURSUIT') {
+        box.appendChild(phaseButton('Отпустить', () => post('/cards/battle/' + battleId + '/pursuit', { choice: 'RELEASE' })));
+        box.appendChild(phaseButton('Преследовать', () => post('/cards/battle/' + battleId + '/pursuit', { choice: 'PURSUE' })));
+        return;
+    }
+    if (state.phase === 'DEFEND') {
+        box.appendChild(phaseButton('Пропустить защиту', () => post('/cards/battle/' + battleId + '/defend', {
+            action: 'SKIP', actorSlot: 0, skillSlot: 0, targetSide: 'ALLY', targetSlot: 0
+        })));
+        box.appendChild(phaseButton('Усилить', () => {
+            defendMode = 'BUFF';
+            defendActor = null;
+            defendSkill = null;
+            defendSpell = null;
+            renderHint();
+        }));
+        box.appendChild(phaseButton('Полечить', () => {
+            defendMode = 'HEAL';
+            defendActor = null;
+            defendSkill = null;
+            defendSpell = null;
+            renderHint();
+        }));
+        box.appendChild(phaseButton('Защитить', () => {
+            defendMode = 'PROTECT';
+            defendActor = null;
+            renderHint();
+        }));
+        return;
+    }
+    if (state.phase === 'DECLARE' && !state.formationUsed) {
+        box.appendChild(phaseButton('Сменить строй', () => {
+            formationMode = true;
+            formationPick = null;
+            renderHint();
+        }));
+    }
+}
+
+function phaseButton(label, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    return button;
 }
 
 document.getElementById('surrender').addEventListener('click', () => {
@@ -938,6 +1198,11 @@ function playImpact(event) {
         showPop(target, '+' + (event.amount || 0), 'heal-pop');
         return;
     }
+    if (event.kind === 'BUFF' || event.kind === 'GUARD') {
+        flashNode(target || actor, 'heal-flash', 980);
+        showPop(target || actor, event.kind === 'BUFF' ? '+2 защита' : 'щит', 'heal-pop');
+        return;
+    }
     if (event.kind === 'CURSE' || event.kind === 'SPELL_CURSE') {
         flashNode(target, 'curse-flash', 980);
         return;
@@ -1001,7 +1266,7 @@ async function playOneEvent(event) {
     const actor = fighterById(event.actorCardId);
     const leapKinds = {
         ATTACK: 1, CRIT: 1, MISS: 1, HEAL: 1, CURSE: 1,
-        SPELL_ATTACK: 1, SPELL_HEAL: 1, SPELL_CURSE: 1
+        SPELL_ATTACK: 1, SPELL_HEAL: 1, SPELL_CURSE: 1, GUARD: 1, BUFF: 1
     };
     if (!prefersReducedMotion() && leapKinds[event.kind] && actorNode && targetNode) {
         const moved = await leapSprite(actorNode, targetNode, actor, event.pose || 'attack', event.miss || event.kind === 'MISS');

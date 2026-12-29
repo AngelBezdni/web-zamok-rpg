@@ -405,6 +405,9 @@ public class CardController {
             model.addAttribute("turnSeconds", ru.mvp.rpgsite.cards.CardRules.TURN_SECONDS);
             model.addAttribute("chat", battles.chatOf(battle.getId()));
             model.addAttribute("drop", battles.dropView(user, battle));
+            model.addAttribute("phase", state.phase);
+            model.addAttribute("pending", battles.visiblePending(state, user.getId()));
+            model.addAttribute("lastClash", state.lastClash);
             return "cards-battle-play";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());

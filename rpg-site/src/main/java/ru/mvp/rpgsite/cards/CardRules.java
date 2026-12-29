@@ -599,4 +599,24 @@ public final class CardRules {
         }
         return turns + " ходов";
     }
+
+    public static int rollDie(java.util.Random random) {
+        return random.nextInt(6) + 1;
+    }
+
+    public static boolean canProtect(String classCode) {
+        return "TANK".equals(classCode) || "WARRIOR".equals(classCode) || "MAGE".equals(classCode);
+    }
+
+    public static boolean frontClass(String classCode) {
+        return "TANK".equals(classCode) || "WARRIOR".equals(classCode);
+    }
+
+    public static boolean reachesBackline(String classCode) {
+        return "ARCHER".equals(classCode) || "MAGE".equals(classCode);
+    }
+
+    public static boolean directSpell(String spellType) {
+        return "DAMAGE".equals(spellType);
+    }
 }

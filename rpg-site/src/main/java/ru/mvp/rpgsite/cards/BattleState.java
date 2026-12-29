@@ -11,6 +11,12 @@ public class BattleState {
     public List<BattleEvent> events = new ArrayList<>();
     public int eventSeq = 0;
     public int round = 1;
+    public String phase = "DECLARE";
+    public Long attackerUserId;
+    public PendingAction pending;
+    public Clash lastClash;
+    public boolean formationUsed;
+    public Long surrenderedUserId;
 
     public Side sideOf(Long userId) {
         if (p1.userId != null && p1.userId.equals(userId)) {
@@ -37,6 +43,7 @@ public class BattleState {
         public List<SpellCard> spellHand = new ArrayList<>();
         public int spellDeckCount;
         public int spellHandCount;
+        public boolean rowsReady;
 
         public boolean empty() {
             return living(board).isEmpty() && living(reserve).isEmpty();
@@ -93,6 +100,9 @@ public class BattleState {
         public int maxMana = 10;
         public boolean hero;
         public String heroCode;
+        public String row = "BACK";
+        public Long guardingCardId;
+        public Long guardedByCardId;
         public int bladeRank;
         public int wardRank;
         public int willRank;
@@ -121,6 +131,7 @@ public class BattleState {
         public String description;
         public String rarity;
         public String rarityLabel;
+        public boolean direct;
     }
 
     public static class SkillView {
@@ -153,6 +164,31 @@ public class BattleState {
         public boolean miss;
         public boolean died;
         public String pose;
+    }
+
+    public static class PendingAction {
+        public Long actorUserId;
+        public int actorSlot;
+        public String action;
+        public int skillSlot;
+        public Integer spellHandIndex;
+        public String targetSide;
+        public int targetSlot;
+        public boolean hostile;
+        public boolean hidden;
+        public int defendBonus;
+    }
+
+    public static class Clash {
+        public int attackDie1;
+        public int attackDie2;
+        public int attackTotal;
+        public int defendDie1;
+        public int defendDie2;
+        public int defendTotal;
+        public boolean hit;
+        public boolean contested;
+        public String summary;
     }
 
     public static class Curse {
