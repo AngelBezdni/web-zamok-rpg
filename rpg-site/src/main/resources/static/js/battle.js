@@ -46,6 +46,9 @@ let defendMode = null;
 let defendActor = null;
 let defendSkill = null;
 let defendSpell = null;
+let shownClashKey = '';
+let diceTumbleHandle = null;
+let rollingDice = false;
 
 function headers() {
     return { [csrfHeader]: csrf };
@@ -100,7 +103,44 @@ function skillTypeLabel(type) {
     if (type === 'HEAL') return 'лечение';
     if (type === 'CURSE') return 'проклятие';
     if (type === 'ATTACK') return 'удар';
+    if (type === 'GUARD') return 'защита';
+    if (type === 'BUFF') return 'усиление';
     return type || '';
+}
+
+function defendArtUrl(file) {
+    return '/cards/images/card/skills/' + file + '?v=640';
+}
+
+function defendActionSkill(kind) {
+    if (kind === 'PROTECT') {
+        return {
+            defendKey: 'PROTECT',
+            name: 'Встать на защиту',
+            skillType: 'GUARD',
+            manaCost: 5,
+            imageUrl: defendArtUrl('defend-protect.png'),
+            effect: 'Встаёт перед выбранным союзником на текущий обмен ударами. Если удар проходит, защитник принимает его вместо цели. После броска и разрешения боя карты снова встают в ряд. Длительность: 1 обмен. Стоимость: 5 манны.'
+        };
+    }
+    if (kind === 'BUFF') {
+        return {
+            defendKey: 'BUFF',
+            name: 'Усилить защиту',
+            skillType: 'BUFF',
+            manaCost: 3,
+            imageUrl: defendArtUrl('defend-buff.png'),
+            effect: 'Усиливает защиту выбранного союзника: к броску защиты добавляется 2. Действует только на текущий обмен ударами. Стоимость: 3 манны.'
+        };
+    }
+    return {
+        defendKey: 'HEAL',
+        name: 'Полечить',
+        skillType: 'HEAL',
+        manaCost: 0,
+        imageUrl: defendArtUrl('defend-heal.png'),
+        effect: 'Лечит выбранного союзника навыком лечения этой карты. Стойкость восстанавливается сразу, ходами лечение не держится.'
+    };
 }
 
 function rarityLabel(rarity) {
@@ -206,6 +246,7 @@ function fighterButton(card, side, slot) {
     button.dataset.slot = String(slot);
     button.dataset.cardId = String(card.playerCardId);
     button.dataset.hp = String(card.hp);
+    button.dataset.guarding = card.guardingCardId ? String(card.guardingCardId) : '';
     if (card.hp <= 0) button.classList.add('dead');
     const artUrl = portraitUrl(card);
     if (card.hp <= 0 && card.deadImageUrl) button.dataset.deadArt = '1';
@@ -242,19 +283,26 @@ function fighterButton(card, side, slot) {
     return button;
 }
 
-function fitBattleCards() {
-    const table = document.getElementById('pokerTable');
-    const row = document.getElementById('enemyBoard') || document.getElementById('allyBoard');
-    if (!table || !row) return;
+function occupiedRanks(board) {
+    return [...board.querySelectorAll('.battle-rank')].filter(rank => rank.children.length > 0);
+}
+
+function boardCardFit(board) {
     const ratio = 5 / 7;
     const gap = 8;
-    const ranks = [...row.querySelectorAll('.battle-rank')];
+    const ranks = occupiedRanks(board);
     const count = Math.max(...ranks.map(rank => rank.children.length), 1);
-    const rowH = row.clientHeight > 40 ? Math.floor((row.clientHeight - 4) / Math.max(ranks.length, 1)) : 96;
-    const rowW = row.clientWidth > 80 ? row.clientWidth : 180;
-    let cardH = rowH;
+    const table = document.getElementById('pokerTable');
+    const tableStyle = table ? getComputedStyle(table) : null;
+    const tableWidth = table
+        ? table.clientWidth - parseFloat(tableStyle.paddingLeft) - parseFloat(tableStyle.paddingRight)
+        : board.clientWidth;
+    const width = Math.max(Math.min(board.clientWidth || tableWidth, tableWidth), 1);
+    const height = Math.max(board.clientHeight, 1);
+    const rowH = Math.max(48, height);
+    const maxW = Math.max(48, (width - gap * (count - 1)) / count);
+    let cardH = rowH * 0.98;
     let cardW = cardH * ratio;
-    const maxW = (rowW - gap * (count - 1)) / count;
     if (cardW > maxW) {
         cardW = maxW;
         cardH = cardW / ratio;
@@ -263,19 +311,73 @@ function fitBattleCards() {
         cardH = rowH;
         cardW = cardH * ratio;
     }
+    return { cardW, cardH };
+}
+
+function fitBattleCards() {
+    const table = document.getElementById('pokerTable');
+    const enemy = document.getElementById('enemyBoard');
+    const ally = document.getElementById('allyBoard');
+    if (!table || !enemy || !ally) return;
+    if (enemy.clientHeight < 40 || ally.clientHeight < 40) return;
+    const enemyFit = boardCardFit(enemy);
+    const allyFit = boardCardFit(ally);
+    const cardW = Math.min(enemyFit.cardW, allyFit.cardW);
+    const cardH = Math.min(enemyFit.cardH, allyFit.cardH);
     table.style.setProperty('--battle-card-w', Math.floor(cardW) + 'px');
     table.style.setProperty('--battle-card-h', Math.floor(cardH) + 'px');
+    document.body.style.setProperty('--sprite-h', Math.floor(cardH * 1.2) + 'px');
     drawMatchupArrows();
+    placeGuards();
+}
+
+function placeGuards() {
+    const guards = [...document.querySelectorAll('.fighter.guarding')];
+    guards.forEach(guard => {
+        guard.style.transform = '';
+        guard.style.zIndex = '';
+    });
+    document.querySelectorAll('.battle-row.guard-stack').forEach(row => row.classList.remove('guard-stack'));
+    for (let pass = 0; pass < 3; pass++) {
+        guards.forEach(guard => {
+            const guardedId = guard.dataset.guarding;
+            const target = guardedId ? document.querySelector('.fighter[data-card-id="' + guardedId + '"]') : null;
+            if (!target || target === guard) return;
+            guard.style.transform = '';
+            const from = guard.getBoundingClientRect();
+            const to = target.getBoundingClientRect();
+            const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+            const step = Math.max(16, Math.round(to.height * 0.34));
+            const dy = (to.top + to.height / 2) - (from.top + from.height / 2)
+                + (guard.classList.contains('ally') ? -step : step);
+            guard.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) scale(1.03)';
+            guard.style.zIndex = '18';
+            const row = guard.closest('.battle-row');
+            if (row) row.classList.add('guard-stack');
+        });
+    }
+}
+
+function canProtectCard(card) {
+    if (!card || card.hp <= 0) return false;
+    if (card.hero && (card.wardRank || 0) >= 1) return true;
+    return card.classCode === 'TANK' || card.classCode === 'WARRIOR' || card.classCode === 'MAGE';
+}
+
+function canBuffCard(card) {
+    if (!card || card.hp <= 0) return false;
+    if (card.hero) return (card.wardRank || 0) >= 1;
+    return true;
+}
+
+function defendSkills(card) {
+    return ((card && card.skills) || []).filter(skill => skill.skillType === 'HEAL');
 }
 
 function inspectCard() {
     if (hoverSide != null && hoverSlot != null) {
         const side = hoverSide === 'ALLY' ? state.me : state.enemy;
         const card = tableCards(side)[hoverSlot];
-        if (card) return card;
-    }
-    if (actorSlot != null) {
-        const card = tableCards(state.me)[actorSlot];
         if (card) return card;
     }
     return null;
@@ -320,9 +422,7 @@ function renderSkillWidget() {
     }
     const card = inspectCard();
     if (!card) {
-        empty.hidden = false;
-        body.hidden = true;
-        body.innerHTML = '';
+        renderBattleLog(empty, body);
         return;
     }
     const skills = (card.skills || []).map(skill => {
@@ -341,6 +441,20 @@ function renderSkillWidget() {
     body.innerHTML = '<h3>' + escapeHtml(card.name) + '</h3>'
         + '<p>' + escapeHtml((card.raceName || '') + (card.className ? ' · ' + card.className : '')) + '</p>'
         + '<ul>' + (skills || '<li>Сейчас нет открытых навыков</li>') + curses + '</ul>';
+}
+
+function renderBattleLog(empty, body) {
+    const lines = (state.log || []).filter(Boolean);
+    empty.hidden = true;
+    body.hidden = false;
+    if (!lines.length) {
+        body.innerHTML = '<h3>История боя</h3><p>Пока нет записей. Наведите на карту или навык, чтобы увидеть описание.</p>';
+        return;
+    }
+    body.innerHTML = '<h3>История боя</h3><ol class="battle-log">'
+        + lines.map(line => '<li>' + escapeHtml(line) + '</li>').join('')
+        + '</ol>';
+    body.scrollTop = body.scrollHeight;
 }
 
 function focusMatchup() {
@@ -441,35 +555,95 @@ function hpMap() {
 }
 
 function fillBoard(board, side, label, enemy) {
-    const back = document.createElement('div');
-    const front = document.createElement('div');
-    back.className = 'battle-rank rank-back';
-    front.className = 'battle-rank rank-front';
-    if (enemy) {
-        board.appendChild(back);
-        board.appendChild(front);
-    } else {
-        board.appendChild(front);
-        board.appendChild(back);
-    }
+    const line = document.createElement('div');
+    line.className = 'battle-rank rank-line';
+    board.appendChild(line);
     tableCards(side).forEach((card, slot) => {
-        const node = fighterButton(card, label, slot);
-        (card.row === 'FRONT' ? front : back).appendChild(node);
+        line.appendChild(fighterButton(card, label, slot));
     });
 }
 
 function markThreatened() {
-    document.querySelectorAll('.fighter.threatened').forEach(node => node.classList.remove('threatened'));
-    if (!state.pending || state.phase !== 'DEFEND') return;
+    document.querySelectorAll('.fighter.threatened, .portrait.threatened').forEach(node => node.classList.remove('threatened'));
+    document.querySelectorAll('.attack-mark').forEach(mark => mark.remove());
+    if (!state.pending || (state.phase !== 'DEFEND' && state.phase !== 'ROLL')) return;
+    if (state.pending.hostile === false) return;
     const side = state.pending.targetSide === 'ALLY' ? 'ALLY' : 'ENEMY';
     const node = document.querySelector('.fighter[data-side="' + side + '"][data-slot="' + state.pending.targetSlot + '"]');
-    if (node) node.classList.add('threatened');
+    if (!node) return;
+    node.classList.add('threatened');
+    const caption = node.querySelector('.card-face-caption');
+    if (caption) {
+        const mark = document.createElement('span');
+        mark.className = 'attack-mark';
+        mark.textContent = 'Под атакой';
+        caption.appendChild(mark);
+    }
+    const cardId = node.dataset.cardId;
+    const myHero = document.getElementById('myHero');
+    const enemyHero = document.getElementById('enemyHero');
+    if (myHero && state.myHero && String(state.myHero.playerCardId) === cardId) myHero.classList.add('threatened');
+    if (enemyHero && state.enemyHero && String(state.enemyHero.playerCardId) === cardId) enemyHero.classList.add('threatened');
+}
+
+function clashKey(clash) {
+    if (!clash) return '';
+    return [
+        clash.attackRolled ? 1 : 0,
+        clash.attackDie1 || 0,
+        clash.attackDie2 || 0,
+        clash.defendRolled ? 1 : 0,
+        clash.defendDie1 || 0,
+        clash.defendDie2 || 0,
+        clash.summary || ''
+    ].join(':');
+}
+
+function dieNode(value, rolling) {
+    const node = document.createElement('span');
+    node.className = 'die' + (value ? '' : ' empty') + (rolling ? ' rolling' : '');
+    node.textContent = value ? String(value) : '·';
+    return node;
+}
+
+function fillDicePair(box, first, second, rolled, rolling) {
+    if (!box) return;
+    box.innerHTML = '';
+    box.appendChild(dieNode(rolled ? first : 0, rolling));
+    box.appendChild(dieNode(rolled ? second : 0, rolling));
+}
+
+function renderDice() {
+    const stage = document.getElementById('diceStage');
+    const button = document.getElementById('rollDiceBtn');
+    if (!stage) return;
+    const clash = state.lastClash;
+    const show = state.status === 'ACTIVE' && state.phase === 'ROLL';
+    stage.hidden = !show;
+    if (stage.hidden) return;
+    const attackRolled = !!(clash && clash.attackRolled);
+    const defendRolled = !!(clash && clash.defendRolled);
+    fillDicePair(document.getElementById('attackDice'), clash && clash.attackDie1, clash && clash.attackDie2, attackRolled, false);
+    fillDicePair(document.getElementById('defendDice'), clash && clash.defendDie1, clash && clash.defendDie2, defendRolled, false);
+    const attackTotal = document.getElementById('attackTotal');
+    const defendTotal = document.getElementById('defendTotal');
+    const result = document.getElementById('diceResult');
+    if (attackTotal) attackTotal.textContent = attackRolled ? String(clash.attackTotal || (clash.attackDie1 + clash.attackDie2)) : '';
+    if (defendTotal) defendTotal.textContent = defendRolled ? String((clash.defendDie1 || 0) + (clash.defendDie2 || 0)) : '';
+    if (result) result.textContent = clash && clash.summary ? clash.summary : '';
+    if (button) {
+        const canRoll = state.phase === 'ROLL' && state.myTurn && state.status === 'ACTIVE' && !animating && !rollingDice;
+        button.hidden = state.phase !== 'ROLL';
+        button.disabled = !canRoll;
+        button.textContent = canRoll ? 'Бросить кубики' : (state.phase === 'ROLL' ? 'Ждём бросок' : 'Кубики');
+    }
 }
 
 function renderClash() {
     const line = document.getElementById('clashLine');
     if (!line) return;
-    if (state.lastClash && state.lastClash.summary) {
+    renderDice();
+    if (state.lastClash && state.lastClash.summary && state.phase !== 'ROLL') {
         line.hidden = false;
         line.textContent = state.lastClash.summary;
     } else {
@@ -478,9 +652,104 @@ function renderClash() {
     }
 }
 
+function stopDiceTumble() {
+    if (diceTumbleHandle) {
+        clearInterval(diceTumbleHandle);
+        diceTumbleHandle = null;
+    }
+}
+
+function startDiceTumble() {
+    const stage = document.getElementById('diceStage');
+    if (stage) stage.hidden = false;
+    const clash = state.lastClash || {};
+    const attackBox = document.getElementById('attackDice');
+    const defendBox = document.getElementById('defendDice');
+    const rollingAttack = !clash.attackRolled;
+    const rollingDefend = !!clash.attackRolled && !clash.defendRolled;
+    if (rollingAttack) fillDicePair(attackBox, 1, 1, true, true);
+    if (rollingDefend) fillDicePair(defendBox, 1, 1, true, true);
+    stopDiceTumble();
+    diceTumbleHandle = setInterval(() => {
+        const spin = box => {
+            if (!box) return;
+            [...box.querySelectorAll('.die')].forEach(die => {
+                die.textContent = String(1 + Math.floor(Math.random() * 6));
+            });
+        };
+        if (rollingAttack) spin(attackBox);
+        if (rollingDefend) spin(defendBox);
+    }, 80);
+}
+
+async function playDiceRoll(clash, previousKey) {
+    const stage = document.getElementById('diceStage');
+    if (!stage || !clash) return;
+    stage.hidden = false;
+    stopDiceTumble();
+    const prev = previousKey || '';
+    const attackNew = clash.attackRolled && !prev.startsWith('1:');
+    const defendNew = clash.defendRolled && prev.split(':')[3] !== '1';
+    const attackBox = document.getElementById('attackDice');
+    const defendBox = document.getElementById('defendDice');
+    fillDicePair(attackBox, clash.attackDie1, clash.attackDie2, clash.attackRolled && !attackNew, attackNew);
+    fillDicePair(defendBox, clash.defendDie1, clash.defendDie2, clash.defendRolled && !defendNew, defendNew);
+    const button = document.getElementById('rollDiceBtn');
+    if (button) button.disabled = true;
+    if (!prefersReducedMotion() && (attackNew || defendNew)) {
+        const started = Date.now();
+        while (Date.now() - started < 900) {
+            const spin = (box, rolling) => {
+                if (!box || !rolling) return;
+                [...box.querySelectorAll('.die')].forEach(die => {
+                    die.classList.add('rolling');
+                    die.textContent = String(1 + Math.floor(Math.random() * 6));
+                });
+            };
+            spin(attackBox, attackNew);
+            spin(defendBox, defendNew);
+            await wait(80);
+        }
+    }
+    fillDicePair(attackBox, clash.attackDie1, clash.attackDie2, clash.attackRolled, false);
+    fillDicePair(defendBox, clash.defendDie1, clash.defendDie2, clash.defendRolled, false);
+    [attackBox, defendBox].forEach(box => {
+        if (!box) return;
+        [...box.children].forEach(die => {
+            die.classList.remove('rolling');
+            die.classList.add('roll-out');
+        });
+    });
+    const attackTotal = document.getElementById('attackTotal');
+    const defendTotal = document.getElementById('defendTotal');
+    const result = document.getElementById('diceResult');
+    if (attackTotal) attackTotal.textContent = clash.attackRolled ? String(clash.attackDie1 + clash.attackDie2) : '';
+    if (defendTotal) defendTotal.textContent = clash.defendRolled ? String(clash.defendDie1 + clash.defendDie2) : '';
+    if (result) result.textContent = clash.summary || '';
+    const settled = clash.attackRolled && clash.defendRolled;
+    const holdMs = prefersReducedMotion()
+        ? (settled ? 2000 : 1200)
+        : (settled ? 3200 : 2400);
+    await wait(holdMs);
+}
+
+async function rollDice() {
+    if (rollingDice || animating || !state.myTurn || state.phase !== 'ROLL') return;
+    rollingDice = true;
+    startDiceTumble();
+    try {
+        await post('/cards/battle/' + battleId + '/roll', {});
+    } finally {
+        rollingDice = false;
+        stopDiceTumble();
+        if (!animating) renderDice();
+    }
+}
+
 function renderBoards(before) {
     const key = boardKey();
     if (key === lastBoardKey && document.querySelector('.fighter')) {
+        markThreatened();
         fitBattleCards();
         drawMatchupArrows();
         renderSkillWidget();
@@ -638,10 +907,16 @@ function updateClock() {
 }
 
 function restoreSelection() {
-    if (actorSlot == null) return;
-    const selected = document.querySelector('.fighter.ally[data-slot="' + actorSlot + '"]');
+    document.querySelectorAll('.fighter.selected').forEach(node => node.classList.remove('selected'));
+    const slot = state.phase === 'DEFEND' ? defendActor : actorSlot;
+    if (slot == null) return;
+    const selected = document.querySelector('.fighter.ally[data-slot="' + slot + '"]');
     if (selected && !selected.classList.contains('dead')) selected.classList.add('selected');
-    else {
+    else if (state.phase === 'DEFEND') {
+        defendActor = null;
+        defendMode = null;
+        defendSkill = null;
+    } else {
         actorSlot = null;
         action = null;
         skillSlot = null;
@@ -659,6 +934,7 @@ function renderHint() {
     const hint = document.getElementById('hint');
     const skills = document.getElementById('skills');
     const hoveredSlot = hoverSkill ? hoverSkill.slot : null;
+    const hoveredDefendKey = hoverSkill && hoverSkill.defendKey ? hoverSkill.defendKey : null;
     skills.innerHTML = '';
     hoverSkill = null;
     if (state.status !== 'ACTIVE') {
@@ -678,6 +954,19 @@ function renderHint() {
             : 'Вы сдались. Соперник решает, преследовать ли вас.';
         return;
     }
+    if (state.phase === 'ROLL') {
+        const clash = state.lastClash || {};
+        if (state.myTurn && !clash.attackRolled) {
+            hint.textContent = 'Бросьте два кубика атаки. Они выкатятся на стол.';
+        } else if (state.myTurn) {
+            hint.textContent = 'Бросьте два кубика защиты. Они выкатятся на стол.';
+        } else if (!clash.attackRolled) {
+            hint.textContent = 'Соперник бросает кубики атаки.';
+        } else {
+            hint.textContent = 'Соперник бросает кубики защиты.';
+        }
+        return;
+    }
     if (!state.myTurn) {
         hint.textContent = state.phase === 'DEFEND'
             ? 'Соперник отвечает на вашу заявку.'
@@ -685,37 +974,57 @@ function renderHint() {
         return;
     }
     if (state.phase === 'DEFEND') {
-        const pending = state.pending || {};
-        const target = pending.targetSide === 'ALLY'
-            ? tableCards(state.me)[pending.targetSlot]
-            : tableCards(state.enemy)[pending.targetSlot];
-        hint.textContent = 'Соперник направил действие на ' + ((target && target.name) || 'цель')
-            + '. Само действие скрыто. Усильте, полечите, закройте союзника или пропустите.';
-        if (defendMode === 'BUFF') {
-            hint.textContent = 'Кликните союзника, чью защиту усиливаете.';
-        } else if (defendMode === 'PROTECT' && defendActor == null) {
-            hint.textContent = 'Выберите танка, воина или мага, который встанет на защиту.';
+        hint.textContent = 'Красным отмечена карта под атакой. Выберите свою карту, героя или заклинание из руки.';
+        if (defendSpell != null) {
+            const spell = ((state.me && state.me.spellHand) || [])[defendSpell];
+            hint.textContent = 'Кликните союзника, которого лечит «' + ((spell && spell.name) || 'заклинание') + '».';
+        } else if (defendActor == null) {
+            hint.textContent = 'Красным отмечена карта под атакой. Выберите свою карту или героя, либо заклинание из руки. Можно пропустить защиту.';
         } else if (defendMode === 'PROTECT') {
-            hint.textContent = 'Кликните союзника, которого закрываете.';
-        } else if (defendMode === 'HEAL' && defendSkill == null && defendSpell == null) {
-            hint.textContent = 'Выберите карту или заклинание лечения.';
-        } else if (defendMode === 'HEAL') {
-            hint.textContent = 'Кликните союзника, которого лечите.';
+            hint.textContent = 'Кликните союзника, перед которым встанет выбранный защитник.';
+        } else if (defendMode === 'BUFF') {
+            hint.textContent = 'Кликните союзника, чью защиту усиливает выбранная карта.';
+        } else if (defendMode === 'HEAL' && defendSkill != null) {
+            hint.textContent = 'Кликните союзника, которого лечит выбранная карта.';
+        } else {
+            const actor = tableCards(state.me)[defendActor];
+            hint.textContent = ((actor && actor.name) || 'Карта')
+                + ': выберите лечение, усиление или защиту, если этот навык открыт.';
         }
-        if (defendMode === 'HEAL' && defendActor != null) {
+        if (defendActor != null && defendSpell == null) {
             const card = tableCards(state.me)[defendActor];
-            (card && card.skills || []).forEach(skill => {
-                if (skill.skillType !== 'HEAL') return;
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'skill-mini' + (defendSkill === skill.slot ? ' selected' : '');
-                btn.textContent = skill.name;
-                btn.addEventListener('click', () => {
+            defendSkills(card).forEach(skill => {
+                const shown = Object.assign({}, skill, {
+                    imageUrl: skill.imageUrl || defendArtUrl('defend-heal.png'),
+                    effect: (skill.effect || ('Лечит выбранного союзника: восстанавливает ' + (skill.power || 0)
+                        + ' стойкости. Стоимость: ' + (skill.manaCost || 0) + ' манны.'))
+                        + ' Срабатывает сразу и ходами не держится.'
+                });
+                skills.appendChild(defendSkillButton(shown, defendMode === 'HEAL' && defendSkill === skill.slot, card, () => {
+                    defendMode = 'HEAL';
                     defendSkill = skill.slot;
                     renderHint();
-                });
-                skills.appendChild(btn);
+                }));
+                if (hoveredSlot === skill.slot) hoverSkill = shown;
             });
+            if (canBuffCard(card)) {
+                const buff = defendActionSkill('BUFF');
+                skills.appendChild(defendSkillButton(buff, defendMode === 'BUFF', card, () => {
+                    defendMode = 'BUFF';
+                    defendSkill = null;
+                    renderHint();
+                }));
+                if (hoveredDefendKey === 'BUFF') hoverSkill = buff;
+            }
+            if (canProtectCard(card)) {
+                const protect = defendActionSkill('PROTECT');
+                skills.appendChild(defendSkillButton(protect, defendMode === 'PROTECT', card, () => {
+                    defendMode = 'PROTECT';
+                    defendSkill = null;
+                    renderHint();
+                }));
+                if (hoveredDefendKey === 'PROTECT') hoverSkill = protect;
+            }
         }
         return;
     }
@@ -791,21 +1100,38 @@ function applyState(next) {
         return;
     }
     const fresh = freshEvents(next);
-    if (fresh.length) {
-        lastEventSeq = fresh[fresh.length - 1].seq;
+    const nextKey = clashKey(next && next.lastClash);
+    const diceChanged = !!(next && next.lastClash && (next.lastClash.attackRolled || next.lastClash.defendRolled) && nextKey !== shownClashKey);
+    if (fresh.length || diceChanged) {
+        if (fresh.length) lastEventSeq = fresh[fresh.length - 1].seq;
+        else if (next && next.eventSeq) lastEventSeq = Math.max(lastEventSeq, next.eventSeq);
         animating = true;
         document.body.classList.add('battle-animating');
-        playEventQueue(fresh).finally(() => {
-            animating = false;
-            document.body.classList.remove('battle-animating');
-            skipBoardEffects = true;
-            paintState(next);
-            if (pendingState) {
-                const queued = pendingState;
-                pendingState = null;
-                applyState(queued);
+        const previousKey = shownClashKey;
+        (async () => {
+            try {
+                if (diceChanged) {
+                    stopDiceTumble();
+                    await playDiceRoll(next.lastClash, previousKey);
+                    shownClashKey = nextKey;
+                }
+                if (fresh.length) {
+                    const stage = document.getElementById('diceStage');
+                    if (stage) stage.hidden = true;
+                    await playEventQueue(fresh);
+                }
+            } finally {
+                animating = false;
+                document.body.classList.remove('battle-animating');
+                skipBoardEffects = true;
+                paintState(next);
+                if (pendingState) {
+                    const queued = pendingState;
+                    pendingState = null;
+                    applyState(queued);
+                }
             }
-        });
+        })();
         return;
     }
     if (next && next.eventSeq) lastEventSeq = Math.max(lastEventSeq, next.eventSeq);
@@ -839,6 +1165,7 @@ function paintState(next) {
     renderHint();
     renderSkillWidget();
     renderClash();
+    if (!animating) shownClashKey = clashKey(state.lastClash);
     updateClock();
     animateNewMoves();
     document.getElementById('surrender').hidden = state.status !== 'ACTIVE';
@@ -873,7 +1200,9 @@ function renderSpells() {
         }
         button.disabled = state.status !== 'ACTIVE' || !state.myTurn || animating
             || (state.phase === 'DEFEND' && spell.spellType !== 'HEAL')
-            || state.phase === 'PURSUIT';
+            || state.phase === 'PURSUIT'
+            || state.phase === 'ROLL';
+        if (state.phase === 'DEFEND' && defendSpell === index) button.classList.add('selected');
         button.addEventListener('mouseenter', () => {
             hoverSpell = spell;
             hoverSkill = null;
@@ -890,8 +1219,10 @@ function renderSpells() {
                 if (spell.spellType !== 'HEAL') return;
                 defendMode = 'HEAL';
                 defendSpell = index;
+                defendActor = null;
                 defendSkill = null;
                 renderHint();
+                renderSpells();
                 return;
             }
             spellIndex = index;
@@ -978,71 +1309,100 @@ function onFighterClick(button) {
     });
 }
 
+function defendSkillButton(skill, selected, card, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const cost = skill.manaCost || 0;
+    const enough = !card || (card.mana || 0) >= cost;
+    button.className = 'skill-mini' + (selected ? ' selected' : '');
+    button.innerHTML = '<img src="' + escapeHtml(skill.imageUrl || defendArtUrl('defend-heal.png')) + '" alt="">'
+        + '<span class="mini-mana">' + escapeHtml(String(cost)) + '</span>'
+        + '<span class="mini-name">' + escapeHtml(skillTitle(skill.name)) + '</span>';
+    const img = button.querySelector('img');
+    if (img) {
+        img.addEventListener('error', () => {
+            img.remove();
+            if (!button.querySelector('.mini-name')) {
+                button.textContent = skillTitle(skill.name);
+            }
+        });
+    }
+    button.disabled = !enough || animating;
+    button.addEventListener('mouseenter', () => {
+        hoverSkill = skill;
+        hoverSpell = null;
+        renderSkillWidget();
+    });
+    button.addEventListener('mouseleave', () => {
+        if (hoverSkill === skill || (hoverSkill && skill.defendKey && hoverSkill.defendKey === skill.defendKey)
+            || (hoverSkill && skill.slot != null && hoverSkill.slot === skill.slot && hoverSkill.skillType === skill.skillType)) {
+            hoverSkill = null;
+        }
+        renderSkillWidget();
+    });
+    button.addEventListener('click', () => {
+        if (animating) return;
+        if (!enough) {
+            document.getElementById('hint').textContent = 'Не хватает манны для этого навыка.';
+            return;
+        }
+        onClick();
+    });
+    return button;
+}
+
+function defendActionButton(label, selected, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary' + (selected ? ' selected' : '');
+    button.textContent = label;
+    button.disabled = animating;
+    button.addEventListener('click', onClick);
+    return button;
+}
+
+function clearDefendChoice() {
+    defendMode = null;
+    defendActor = null;
+    defendSkill = null;
+    defendSpell = null;
+}
+
 function onDefendClick(side, slot) {
     if (side !== 'ALLY') return;
-    if (defendMode === 'BUFF') {
+    if (defendSpell != null) {
         post('/cards/battle/' + battleId + '/defend', {
-            action: 'BUFF',
+            action: 'SPELL',
             actorSlot: slot,
             skillSlot: 0,
+            spellHandIndex: defendSpell,
             targetSide: 'ALLY',
             targetSlot: slot
-        }).then(() => {
-            defendMode = null;
-        });
+        }).then(clearDefendChoice);
         return;
     }
-    if (defendMode === 'PROTECT') {
-        if (defendActor == null) {
-            defendActor = slot;
-            renderHint();
-            return;
-        }
-        post('/cards/battle/' + battleId + '/defend', {
-            action: 'PROTECT',
-            actorSlot: defendActor,
-            skillSlot: 0,
-            targetSide: 'ALLY',
-            targetSlot: slot
-        }).then(() => {
-            defendMode = null;
-            defendActor = null;
-        });
+    if (defendActor == null || defendMode == null) {
+        defendActor = slot;
+        defendMode = null;
+        defendSkill = null;
+        defendSpell = null;
+        renderHint();
+        restoreSelection();
         return;
     }
-    if (defendMode === 'HEAL') {
-        if (defendSpell != null) {
-            post('/cards/battle/' + battleId + '/defend', {
-                action: 'SPELL',
-                actorSlot: slot,
-                skillSlot: 0,
-                spellHandIndex: defendSpell,
-                targetSide: 'ALLY',
-                targetSlot: slot
-            }).then(() => {
-                defendMode = null;
-                defendSpell = null;
-            });
-            return;
-        }
-        if (defendActor == null) {
-            defendActor = slot;
-            renderHint();
-            return;
-        }
-        if (defendSkill == null) return;
-        post('/cards/battle/' + battleId + '/defend', {
-            action: 'HEAL',
-            actorSlot: defendActor,
-            skillSlot: defendSkill,
-            targetSide: 'ALLY',
-            targetSlot: slot
-        }).then(() => {
-            defendMode = null;
-            defendActor = null;
-            defendSkill = null;
-        });
+    if (defendMode === 'PROTECT' && slot === defendActor) {
+        defendActor = slot;
+        renderHint();
+        return;
     }
+    const payload = {
+        action: defendMode,
+        actorSlot: defendActor,
+        skillSlot: defendSkill || 0,
+        targetSide: 'ALLY',
+        targetSlot: slot
+    };
+    post('/cards/battle/' + battleId + '/defend', payload).then(clearDefendChoice);
 }
 
 function renderPhaseActions() {
@@ -1055,29 +1415,14 @@ function renderPhaseActions() {
         box.appendChild(phaseButton('Преследовать', () => post('/cards/battle/' + battleId + '/pursuit', { choice: 'PURSUE' })));
         return;
     }
+    if (state.phase === 'ROLL') {
+        box.appendChild(phaseButton('Бросить кубики', rollDice));
+        return;
+    }
     if (state.phase === 'DEFEND') {
         box.appendChild(phaseButton('Пропустить защиту', () => post('/cards/battle/' + battleId + '/defend', {
             action: 'SKIP', actorSlot: 0, skillSlot: 0, targetSide: 'ALLY', targetSlot: 0
         })));
-        box.appendChild(phaseButton('Усилить', () => {
-            defendMode = 'BUFF';
-            defendActor = null;
-            defendSkill = null;
-            defendSpell = null;
-            renderHint();
-        }));
-        box.appendChild(phaseButton('Полечить', () => {
-            defendMode = 'HEAL';
-            defendActor = null;
-            defendSkill = null;
-            defendSpell = null;
-            renderHint();
-        }));
-        box.appendChild(phaseButton('Защитить', () => {
-            defendMode = 'PROTECT';
-            defendActor = null;
-            renderHint();
-        }));
         return;
     }
     if (state.phase === 'DECLARE' && !state.formationUsed) {
@@ -1115,7 +1460,7 @@ window.addEventListener('resize', () => {
 });
 
 async function poll() {
-    if (animating) return;
+    if (animating || rollingDice) return;
     try {
         const response = await fetch('/cards/battle/' + battleId + '/state', { credentials: 'same-origin' });
         if (!response.ok) return;
@@ -1205,14 +1550,35 @@ function playImpact(event) {
     }
     if (event.kind === 'CURSE' || event.kind === 'SPELL_CURSE') {
         flashNode(target, 'curse-flash', 980);
+        showPop(target, 'проклятие', 'miss-pop');
         return;
     }
     if (event.kind === 'DOT' || event.kind === 'ATTACK' || event.kind === 'CRIT' || event.kind === 'SPELL_ATTACK') {
         flashNode(target, event.crit || event.kind === 'CRIT' ? 'crit-flash' : 'hit-flash', event.crit ? 1200 : 980);
         showPop(target, '−' + (event.amount || 0), event.crit || event.kind === 'CRIT' ? 'crit-pop' : '');
+        paintLiveHp(target, event.amount || 0);
         if (event.died && target && target.dataset.deadArt !== '1') {
             setTimeout(() => target.classList.add('flipped'), 480);
         }
+    }
+}
+
+function paintLiveHp(node, amount) {
+    if (!node || !amount) return;
+    const maxHp = Number((node.getAttribute('aria-label') || '').split('/')[1]) || 0;
+    const hp = Math.max(0, Number(node.dataset.hp || 0) - amount);
+    node.dataset.hp = String(hp);
+    const vitals = node.querySelector('.card-vitals span');
+    if (vitals) {
+        const currentMax = (vitals.textContent || '').split('/')[1] || String(maxHp || '');
+        vitals.textContent = 'HP ' + hp + '/' + currentMax;
+    }
+    const heroHp = node.classList.contains('ally')
+        ? document.querySelector('#myHero .hp')
+        : document.querySelector('#enemyHero .hp');
+    const hero = node.classList.contains('ally') ? state.myHero : state.enemyHero;
+    if (heroHp && hero && String(hero.playerCardId) === String(node.dataset.cardId)) {
+        heroHp.textContent = 'Стойкость ' + hp + ' / ' + hero.maxHp;
     }
 }
 
@@ -1238,24 +1604,26 @@ async function leapSprite(actorNode, targetNode, card, pose, miss) {
     img.src = url;
     img.alt = '';
     layer.appendChild(img);
-    actorNode.classList.add('acting');
+    actorNode.classList.add('acting', 'striking');
+    targetNode.classList.add('struck');
     const layerRect = layer.getBoundingClientRect();
     const from = layerPoint(actorNode, layerRect);
     const to = layerPoint(targetNode, layerRect);
     if (miss) to.x += targetNode.classList.contains('enemy') ? 18 : -18;
     placeSprite(img, from);
-    await wait(80);
-    img.style.transition = 'transform 560ms ease';
+    await wait(420);
+    img.style.transition = 'transform 1100ms ease';
     placeSprite(img, to);
-    await wait(600);
+    await wait(1180);
     const poseUrl = spriteUrl(card, pose);
     if (poseUrl) img.src = poseUrl;
-    await wait(380);
-    img.style.transition = 'transform 520ms ease';
+    await wait(860);
+    img.style.transition = 'transform 980ms ease';
     placeSprite(img, from);
-    await wait(560);
+    await wait(1040);
     img.remove();
-    actorNode.classList.remove('acting');
+    actorNode.classList.remove('acting', 'striking');
+    targetNode.classList.remove('struck');
     return true;
 }
 
@@ -1265,8 +1633,8 @@ async function playOneEvent(event) {
     const targetNode = cardNodeById(event.targetCardId);
     const actor = fighterById(event.actorCardId);
     const leapKinds = {
-        ATTACK: 1, CRIT: 1, MISS: 1, HEAL: 1, CURSE: 1,
-        SPELL_ATTACK: 1, SPELL_HEAL: 1, SPELL_CURSE: 1, GUARD: 1, BUFF: 1
+        ATTACK: 1, CRIT: 1, MISS: 1, CURSE: 1,
+        SPELL_ATTACK: 1, SPELL_CURSE: 1, GUARD: 1, BUFF: 1
     };
     if (!prefersReducedMotion() && leapKinds[event.kind] && actorNode && targetNode) {
         const moved = await leapSprite(actorNode, targetNode, actor, event.pose || 'attack', event.miss || event.kind === 'MISS');
@@ -1284,6 +1652,36 @@ async function playEventQueue(events) {
     }
 }
 
+document.getElementById('rollDiceBtn')?.addEventListener('click', rollDice);
+function bindHeroInspect(node, sideName) {
+    if (!node) return;
+    node.addEventListener('mouseenter', () => {
+        const side = sideName === 'ALLY' ? state.me : state.enemy;
+        const hero = sideName === 'ALLY' ? state.myHero : state.enemyHero;
+        const slot = tableCards(side).findIndex(card => card && hero && card.playerCardId === hero.playerCardId);
+        if (slot < 0) return;
+        hoverSide = sideName;
+        hoverSlot = slot;
+        hoverSkill = null;
+        hoverSpell = null;
+        renderSkillWidget();
+    });
+    node.addEventListener('mouseleave', () => {
+        if (hoverSide === sideName) {
+            hoverSide = null;
+            hoverSlot = null;
+            renderSkillWidget();
+        }
+    });
+}
+bindHeroInspect(document.getElementById('myHero'), 'ALLY');
+bindHeroInspect(document.getElementById('enemyHero'), 'ENEMY');
+document.getElementById('myHero')?.addEventListener('click', () => {
+    if (animating || state.status !== 'ACTIVE' || !state.myTurn || state.phase !== 'DEFEND') return;
+    const slot = tableCards(state.me).findIndex(card => card && state.myHero && card.playerCardId === state.myHero.playerCardId);
+    if (slot >= 0) onDefendClick('ALLY', slot);
+});
+shownClashKey = clashKey(state.lastClash);
 applyState(state);
 startClock();
 setInterval(poll, 2000);

@@ -180,6 +180,10 @@ public class BattleState {
     }
 
     public static class Clash {
+        public Long attackUserId;
+        public Long defendUserId;
+        public boolean attackRolled;
+        public boolean defendRolled;
         public int attackDie1;
         public int attackDie2;
         public int attackTotal;

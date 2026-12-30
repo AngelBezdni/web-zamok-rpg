@@ -129,7 +129,7 @@ public class SpellService {
                 spell.getSpellType(),
                 spell.getPower(),
                 spell.getDurationTurns(),
-                spell.getManaCost(),
+                "HEAL".equals(spell.getSpellType()) ? CardRules.healManaCost(spell.getPower()) : spell.getManaCost(),
                 spell.getRarity(),
                 CardRules.rarityLabel(spell.getRarity()),
                 owned.getCopies()

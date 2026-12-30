@@ -99,13 +99,13 @@ body.battle-window {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 6px 10px 2px;
+    padding: 4px 10px 0;
 }
 
 .battle-top h1 {
     margin: 0;
     font-family: "Cormorant Garamond", serif;
-    font-size: 1.45rem;
+    font-size: clamp(1.15rem, 2vw, 1.4rem);
 }
 
 .battle-logins {
@@ -158,7 +158,7 @@ body.battle-window {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     gap: 8px;
-    padding: 2px 10px;
+    padding: 2px 8px;
     align-items: stretch;
 }
 
@@ -167,26 +167,27 @@ body.battle-window {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 10px;
     align-items: center;
-    border: 3px solid rgba(214, 184, 122, 0.28);
+    border: 5px solid rgba(214, 184, 122, 0.28);
     border-radius: 14px;
-    padding: 5px 8px;
+    padding: 3px 8px;
     background: rgba(10, 8, 16, 0.62);
 }
 
-.battle-window .portrait.rarity-RARE { border-color: #ff8ec8; box-shadow: 0 0 12px rgba(255, 142, 200, 0.45); }
-.battle-window .portrait.rarity-FINE { border-color: #ff9db8; box-shadow: 0 0 12px rgba(255, 157, 184, 0.48); }
-.battle-window .portrait.rarity-SELECT { border-color: #ffb08f; box-shadow: 0 0 13px rgba(255, 176, 143, 0.5); }
-.battle-window .portrait.rarity-ELITE { border-color: #f0a36e; box-shadow: 0 0 13px rgba(240, 163, 110, 0.52); }
-.battle-window .portrait.rarity-EPIC { border-color: #e8a36a; box-shadow: 0 0 14px rgba(232, 163, 106, 0.55); }
-.battle-window .portrait.rarity-UNIQUE { border-color: #f0b85c; box-shadow: 0 0 14px rgba(240, 184, 92, 0.58); }
-.battle-window .portrait.rarity-MYTHIC { border-color: #f5c45a; box-shadow: 0 0 15px rgba(245, 196, 90, 0.62); }
-.battle-window .portrait.rarity-RELIC { border-color: #f8d06a; box-shadow: 0 0 15px rgba(248, 208, 106, 0.68); }
-.battle-window .portrait.rarity-LEGENDARY,
-.battle-window .portrait.rarity-ANCIENT,
+.battle-window .portrait.rarity-RARE { border-color: #22e05a; box-shadow: 0 0 14px rgba(34, 224, 90, 0.85); }
+.battle-window .portrait.rarity-FINE { border-color: #7dff3a; box-shadow: 0 0 14px rgba(125, 255, 58, 0.85); }
+.battle-window .portrait.rarity-SELECT { border-color: #2f86ff; box-shadow: 0 0 14px rgba(47, 134, 255, 0.9); }
+.battle-window .portrait.rarity-ELITE { border-color: #19d2ff; box-shadow: 0 0 15px rgba(25, 210, 255, 0.9); }
+.battle-window .portrait.rarity-EPIC { border-color: #b44dff; box-shadow: 0 0 16px rgba(180, 77, 255, 0.92); }
+.battle-window .portrait.rarity-UNIQUE { border-color: #e14dff; box-shadow: 0 0 16px rgba(225, 77, 255, 0.92); }
+.battle-window .portrait.rarity-MYTHIC { border-color: #ffd000; box-shadow: 0 0 16px rgba(255, 208, 0, 0.95); }
+.battle-window .portrait.rarity-RELIC { border-color: #ffe566; box-shadow: 0 0 17px rgba(255, 229, 102, 0.95); }
+.battle-window .portrait.rarity-LEGENDARY { border-color: #ff7a18; box-shadow: 0 0 17px rgba(255, 122, 24, 0.95); }
+.battle-window .portrait.rarity-ANCIENT { border-color: #ff9a2e; box-shadow: 0 0 18px rgba(255, 154, 46, 0.95); }
 .battle-window .portrait.rarity-DIVINE,
 .battle-window .portrait.rarity-ABSOLUTE {
-    border-color: #ffe08a;
-    box-shadow: 0 0 16px rgba(255, 214, 90, 0.85), 0 0 28px rgba(255, 196, 60, 0.45);
+    border-color: #fff4c2;
+    box-shadow: 0 0 0 1px #fff, 0 0 16px #ffe58a, 0 0 28px rgba(255, 220, 120, 0.95);
+    animation: rarity-sparkle 1.4s ease-in-out infinite;
 }
 .battle-window .portrait.race-VAMPIRE { background: linear-gradient(180deg, #4a1220, #16080e); }
 .battle-window .portrait.race-DEMON { background: linear-gradient(180deg, #5a1c0c, #1a0a08); }
@@ -210,11 +211,11 @@ body.battle-window {
 }
 
 .portrait h2 {
-    font-size: 1.05rem;
+    font-size: 0.95rem;
     line-height: 1.15;
 }
 
-.portrait p { font-size: 0.78rem; }
+.portrait p { font-size: 0.72rem; }
 
 .portrait-art {
     display: block;
@@ -226,8 +227,8 @@ body.battle-window {
     grid-column: 1;
     grid-row: 2 / 6;
     width: auto;
-    height: min(8vh, 64px);
-    max-width: 48px;
+    height: min(5.2vh, 42px);
+    max-width: 34px;
 }
 
 .versus {
@@ -258,7 +259,7 @@ body.battle-window {
     min-height: 0;
     height: 100%;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: 4px;
     overflow: visible;
 }
@@ -292,19 +293,35 @@ body.battle-window {
     min-height: 0;
     height: 100%;
     display: grid;
-    grid-template-columns: minmax(168px, 220px) minmax(0, 1fr);
+    grid-template-columns: minmax(148px, 196px) minmax(0, 1fr);
     gap: 8px;
+}
+
+.battle-side {
+    min-height: 0;
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px;
 }
 
 .skill-widget {
     min-height: 0;
     height: 100%;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
     padding: 8px 9px;
     border-radius: 12px;
     border: 1px solid rgba(214, 184, 122, 0.28);
     background: rgba(10, 8, 16, 0.78);
     color: #f6e6bc;
+}
+
+.skill-widget #skillWidgetBody {
+    min-height: 0;
+    overflow: auto;
+    flex: 1;
 }
 
 .skill-widget-empty {
@@ -356,33 +373,51 @@ body.battle-window {
     color: #f0c2ba;
 }
 
+.battle-log {
+    margin: 0;
+    padding: 0 0 0 1.1em;
+    display: grid;
+    gap: 5px;
+}
+
+.battle-log li {
+    display: list-item;
+    color: rgba(246, 230, 188, 0.9);
+    font-size: 0.66rem;
+    line-height: 1.3;
+}
+
 .spell-bar {
     min-height: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    gap: 2px 8px;
-    align-items: center;
+    grid-template-columns: 1fr;
+    gap: 2px;
+    align-content: start;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid rgba(214, 184, 122, 0.28);
+    background: rgba(10, 8, 16, 0.78);
 }
 
-.spell-bar p { margin: 0; font-size: 0.72rem; color: #f6e6bc; }
-.enemy-spells { justify-self: end; color: rgba(246, 230, 188, 0.72); }
+.spell-bar p { margin: 0; font-size: 0.68rem; color: #f6e6bc; }
+.enemy-spells { color: rgba(246, 230, 188, 0.72); }
 .spell-hand {
-    grid-column: 1 / -1;
     display: flex;
-    gap: 6px;
-    min-height: 108px;
-    overflow: hidden;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: 0;
+    max-height: 28vh;
+    overflow: auto;
 }
 
 .spell-card {
     position: relative;
-    width: 74px;
-    min-width: 74px;
-    height: 104px;
+    width: 58px;
+    min-width: 58px;
+    height: 80px;
     padding: 0;
     border-radius: 8px;
-    border: 1px solid #8f74ff;
+    border: 3px solid #8f74ff;
     background: #151022;
     color: #f6e6bc;
     text-align: left;
@@ -433,18 +468,22 @@ body.battle-window {
 .spell-card span { font-size: 0.6rem; line-height: 1.15; color: rgba(246, 230, 188, 0.8); }
 .spell-card.selected { outline: 2px solid #f0cc84; }
 .spell-card:disabled { opacity: 0.45; cursor: default; }
-.spell-card.rarity-RARE { border-color: #ff8ec8; }
-.spell-card.rarity-FINE { border-color: #ff9db8; }
-.spell-card.rarity-SELECT { border-color: #ffb08f; }
-.spell-card.rarity-ELITE { border-color: #f0a36e; }
-.spell-card.rarity-EPIC { border-color: #e8a36a; }
-.spell-card.rarity-UNIQUE { border-color: #f0b85c; }
-.spell-card.rarity-MYTHIC { border-color: #f5c45a; }
-.spell-card.rarity-RELIC { border-color: #f8d06a; }
-.spell-card.rarity-LEGENDARY,
-.spell-card.rarity-ANCIENT,
+.spell-card.rarity-RARE { border-color: #22e05a; box-shadow: 0 0 8px rgba(34, 224, 90, 0.8); }
+.spell-card.rarity-FINE { border-color: #7dff3a; box-shadow: 0 0 8px rgba(125, 255, 58, 0.8); }
+.spell-card.rarity-SELECT { border-color: #2f86ff; box-shadow: 0 0 8px rgba(47, 134, 255, 0.85); }
+.spell-card.rarity-ELITE { border-color: #19d2ff; box-shadow: 0 0 8px rgba(25, 210, 255, 0.85); }
+.spell-card.rarity-EPIC { border-color: #b44dff; box-shadow: 0 0 9px rgba(180, 77, 255, 0.88); }
+.spell-card.rarity-UNIQUE { border-color: #e14dff; box-shadow: 0 0 9px rgba(225, 77, 255, 0.88); }
+.spell-card.rarity-MYTHIC { border-color: #ffd000; box-shadow: 0 0 9px rgba(255, 208, 0, 0.9); }
+.spell-card.rarity-RELIC { border-color: #ffe566; box-shadow: 0 0 9px rgba(255, 229, 102, 0.9); }
+.spell-card.rarity-LEGENDARY { border-color: #ff7a18; box-shadow: 0 0 10px rgba(255, 122, 24, 0.92); }
+.spell-card.rarity-ANCIENT { border-color: #ff9a2e; box-shadow: 0 0 10px rgba(255, 154, 46, 0.92); }
 .spell-card.rarity-DIVINE,
-.spell-card.rarity-ABSOLUTE { border-color: #ffe08a; }
+.spell-card.rarity-ABSOLUTE {
+    border-color: #fff4c2;
+    box-shadow: 0 0 0 1px #fff, 0 0 10px #ffe58a, 0 0 16px rgba(255, 220, 120, 0.9);
+    animation: rarity-sparkle 1.4s ease-in-out infinite;
+}
 
 .arena-board h2,
 .side-card h2 {
@@ -461,12 +500,12 @@ body.battle-window {
     min-height: 0;
     height: 100%;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 2px;
-    overflow: hidden;
-    padding: 8px 12px 6px;
-    border-radius: 28px;
-    border: 10px solid #6a4324;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    overflow: visible;
+    padding: 4px 8px 2px;
+    border-radius: 24px;
+    border: 8px solid #6a4324;
     box-shadow:
         inset 0 0 0 3px #d4b36a,
         inset 0 0 48px rgba(0, 0, 0, 0.42),
@@ -476,6 +515,7 @@ body.battle-window {
 }
 
 .poker-seat {
+    min-width: 0;
     min-height: 0;
     height: 100%;
     display: grid;
@@ -495,11 +535,20 @@ body.battle-window {
 }
 
 .poker-mid {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 3;
+    width: min(72%, 520px);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
     text-align: center;
-    color: rgba(246, 230, 188, 0.72);
+    color: rgba(246, 230, 188, 0.82);
     font-family: "Cormorant Garamond", serif;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     letter-spacing: 0.04em;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
 .matchup-arrows {
@@ -543,31 +592,54 @@ body.battle-window {
     align-items: stretch;
     gap: 4px;
     margin: 0;
+    min-width: 0;
+    max-width: 100%;
     min-height: 0;
     height: 100%;
     overflow: visible;
+    position: relative;
+    z-index: 1;
     perspective: 900px;
 }
 
 .battle-rank {
     display: flex;
-    justify-content: center;
+    justify-content: space-evenly;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
     min-height: 0;
+    flex: 1 1 0;
+}
+
+.battle-rank:empty {
+    display: none;
 }
 
 .poker-enemy .battle-row { align-items: stretch; }
-.poker-ally .battle-row { align-items: stretch; }
+.poker-ally .battle-row {
+    align-items: stretch;
+    z-index: 2;
+}
+
+.battle-window .battle-row.guard-stack {
+    z-index: 5;
+}
 
 .battle-window .fighter.guarding {
-    z-index: 6;
-    transform: translateY(-18%) scale(1.04);
+    z-index: 18;
     filter: drop-shadow(0 0 8px rgba(240, 204, 132, 0.7));
 }
 
-.poker-enemy .fighter.guarding {
-    transform: translateY(18%) scale(1.04);
+.battle-window .fighter.striking {
+    outline: 2px solid #f0cc84;
+    z-index: 7;
+}
+
+.battle-window .fighter.struck {
+    outline: 2px solid #ff8a78;
+    z-index: 7;
 }
 
 .battle-window .fighter.guarded {
@@ -582,7 +654,124 @@ body.battle-window {
 }
 
 .battle-window .fighter.threatened {
-    outline: 2px solid #ffb0a4;
+    outline: 4px solid #ff1414;
+    outline-offset: 3px;
+    z-index: 6;
+    animation: threatened-pulse 0.85s ease-in-out infinite;
+}
+
+.battle-window .fighter.threatened .card-front::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: rgba(255, 16, 16, 0.34);
+    box-shadow: inset 0 0 0 3px #ff1a1a, inset 0 0 22px rgba(255, 0, 0, 0.7);
+}
+
+.attack-mark {
+    display: block;
+    color: #ff2a2a;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-shadow: 0 0 8px rgba(255, 0, 0, 0.95);
+}
+
+.portrait.threatened {
+    outline: 3px solid #ff1414;
+    outline-offset: 2px;
+    box-shadow: 0 0 16px 4px rgba(255, 20, 20, 0.85);
+    animation: threatened-pulse 0.85s ease-in-out infinite;
+}
+
+@keyframes threatened-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 2px #ff2a2a, 0 0 14px 5px rgba(255, 20, 20, 0.9), 0 8px 16px rgba(0, 0, 0, 0.35);
+    }
+    50% {
+        box-shadow: 0 0 0 5px #ff0000, 0 0 28px 12px rgba(255, 0, 0, 1), 0 8px 16px rgba(0, 0, 0, 0.35);
+    }
+}
+
+.dice-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 36;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px 14px;
+    align-items: center;
+    min-width: min(420px, 86%);
+    padding: 10px 14px 8px;
+    border-radius: 16px;
+    background: rgba(12, 10, 8, 0.88);
+    border: 1px solid rgba(214, 184, 122, 0.45);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+}
+.dice-stage[hidden] { display: none; }
+.dice-side {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    color: #f0cc84;
+    font-size: 0.74rem;
+}
+.dice-pair {
+    display: flex;
+    gap: 8px;
+    min-height: 48px;
+}
+.die {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(160deg, #fff8ea, #e4d3b0);
+    color: #2a1c10;
+    font: 700 1.35rem/1 Manrope, sans-serif;
+    box-shadow: inset 0 0 0 2px #8a6232, 0 4px 0 #5a3a1c;
+}
+.die.empty {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(240, 220, 180, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(214, 184, 122, 0.35);
+}
+.die.rolling {
+    animation: die-tumble 0.16s linear infinite;
+}
+.die.roll-out {
+    animation: die-roll-out 0.55s ease;
+}
+@keyframes die-tumble {
+    0% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-8px) rotate(160deg); }
+    100% { transform: translateY(0) rotate(320deg); }
+}
+@keyframes die-roll-out {
+    from { transform: translate(-18px, -26px) rotate(-50deg) scale(0.55); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+#rollDiceBtn {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+}
+#rollDiceBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.dice-result {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+    color: #f6e7c4;
+    font-size: 0.78rem;
+    min-height: 1em;
 }
 
 .clash-line {
@@ -613,7 +802,7 @@ body.battle-window {
     padding: 0;
     overflow: visible;
     border-radius: 12px;
-    border-width: 3px;
+    border-width: 5px;
     color: inherit;
     text-align: left;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35);
@@ -774,7 +963,7 @@ body.battle-window {
     text-align: center;
     color: #1a140c;
     background: linear-gradient(180deg, #f0cc84, #c9a15a);
-    font-size: clamp(0.58rem, 0.85vw, 0.74rem);
+    font-size: clamp(0.58rem, calc(var(--battle-card-w, 140px) * 0.09), 0.82rem);
 }
 
 .battle-window .card-race,
@@ -814,7 +1003,7 @@ body.battle-window {
     border-radius: 999px;
     color: #fff7ea;
     background: rgba(10, 8, 16, 0.78);
-    font-size: clamp(0.52rem, 0.75vw, 0.68rem);
+    font-size: clamp(0.52rem, calc(var(--battle-card-w, 140px) * 0.078), 0.76rem);
 }
 
 .battle-window .fighter .card-vitals span:first-child { box-shadow: inset 0 0 0 1px rgba(255, 120, 120, 0.55); }
@@ -828,15 +1017,15 @@ body.battle-window {
     z-index: 2;
     display: grid;
     gap: 2px;
-    padding: 4px 6px;
+    padding: 3px 5px;
     border-radius: 8px;
-    background: rgba(8, 6, 12, 0.78);
+    background: rgba(8, 6, 12, 0.72);
 }
 
 .battle-window .fighter .card-face-name {
     margin: 0;
     color: #fff7ea;
-    font-size: clamp(0.66rem, 0.95vw, 0.84rem);
+    font-size: clamp(0.66rem, calc(var(--battle-card-w, 140px) * 0.1), 1rem);
     line-height: 1.15;
     text-align: center;
 }
@@ -852,7 +1041,7 @@ body.battle-window {
 .battle-window .fighter .card-face-skills .eyebrow,
 .battle-window .fighter .card-face-skills span {
     margin: 0;
-    font-size: clamp(0.5rem, 0.72vw, 0.66rem);
+    font-size: clamp(0.5rem, calc(var(--battle-card-w, 140px) * 0.072), 0.74rem);
     line-height: 1.22;
     white-space: normal;
     overflow: hidden;
@@ -928,8 +1117,8 @@ body.battle-window {
 }
 
 .battle-window button { margin-top: 0; }
-.action-bar { margin-top: 2px; display: grid; gap: 4px; }
-.action-bar p { margin: 0; font-size: 0.8rem; }
+.action-bar { margin-top: 0; display: grid; gap: 2px; }
+.action-bar p { margin: 0; font-size: 0.76rem; }
 
 #allyReserve,
 #enemyReserve {
@@ -1033,18 +1222,21 @@ body.battle-window {
     background: #160e14;
 }
 
-.drop-card.rarity-RARE .drop-front { box-shadow: inset 0 0 0 2px #ff8ec8, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-FINE .drop-front { box-shadow: inset 0 0 0 2px #ff9db8, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-SELECT .drop-front { box-shadow: inset 0 0 0 2px #ffb08f, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-ELITE .drop-front { box-shadow: inset 0 0 0 2px #f0a36e, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-EPIC .drop-front { box-shadow: inset 0 0 0 2px #e8a36a, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-UNIQUE .drop-front { box-shadow: inset 0 0 0 2px #f0b85c, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-MYTHIC .drop-front { box-shadow: inset 0 0 0 2px #f5c45a, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-RELIC .drop-front { box-shadow: inset 0 0 0 2px #f8d06a, 0 14px 28px rgba(0, 0, 0, 0.4); }
-.drop-card.rarity-LEGENDARY .drop-front,
-.drop-card.rarity-ANCIENT .drop-front,
+.drop-card.rarity-RARE .drop-front { box-shadow: inset 0 0 0 4px #22e05a, 0 0 14px rgba(34, 224, 90, 0.8), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-FINE .drop-front { box-shadow: inset 0 0 0 4px #7dff3a, 0 0 14px rgba(125, 255, 58, 0.8), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-SELECT .drop-front { box-shadow: inset 0 0 0 4px #2f86ff, 0 0 14px rgba(47, 134, 255, 0.85), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-ELITE .drop-front { box-shadow: inset 0 0 0 4px #19d2ff, 0 0 14px rgba(25, 210, 255, 0.85), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-EPIC .drop-front { box-shadow: inset 0 0 0 4px #b44dff, 0 0 15px rgba(180, 77, 255, 0.88), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-UNIQUE .drop-front { box-shadow: inset 0 0 0 4px #e14dff, 0 0 15px rgba(225, 77, 255, 0.88), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-MYTHIC .drop-front { box-shadow: inset 0 0 0 4px #ffd000, 0 0 16px rgba(255, 208, 0, 0.9), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-RELIC .drop-front { box-shadow: inset 0 0 0 4px #ffe566, 0 0 16px rgba(255, 229, 102, 0.9), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-LEGENDARY .drop-front { box-shadow: inset 0 0 0 4px #ff7a18, 0 0 16px rgba(255, 122, 24, 0.92), 0 14px 28px rgba(0, 0, 0, 0.4); }
+.drop-card.rarity-ANCIENT .drop-front { box-shadow: inset 0 0 0 4px #ff9a2e, 0 0 16px rgba(255, 154, 46, 0.92), 0 14px 28px rgba(0, 0, 0, 0.4); }
 .drop-card.rarity-DIVINE .drop-front,
-.drop-card.rarity-ABSOLUTE .drop-front { box-shadow: inset 0 0 0 2px #ffe08a, 0 0 18px rgba(255, 214, 110, 0.55); }
+.drop-card.rarity-ABSOLUTE .drop-front {
+    box-shadow: inset 0 0 0 4px #fff4c2, 0 0 0 1px #fff, 0 0 18px #ffe58a, 0 14px 28px rgba(0, 0, 0, 0.4);
+    animation: rarity-sparkle 1.4s ease-in-out infinite;
+}
 
 .drop-window .card-face-art,
 .drop-front .card-face-art {
@@ -1172,14 +1364,30 @@ body.battle-window {
     .drop-card { height: min(48vh, 280px); }
 }
 
+@media (max-height: 780px) {
+    .battle-top { padding: 2px 8px 0; }
+    .battle-top .eyebrow,
+    .battle-logins { display: none; }
+    .hero-stage { padding: 1px 8px; }
+    .portrait { padding: 2px 6px; }
+    .portrait .eyebrow,
+    .portrait .muted { display: none; }
+    .portrait-art { height: 36px; max-width: 28px; }
+    .poker-table { gap: 14px; padding: 3px 6px; border-width: 6px; }
+    .spell-card { width: 48px; min-width: 48px; height: 66px; }
+    .spell-hand { max-height: 22vh; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .arena-fog, .arena-ember, .fighter.pulse, .rarity-LEGENDARY, .rarity-ANCIENT, .rarity-DIVINE, .rarity-ABSOLUTE,
+    .arena-fog, .arena-ember, .fighter.pulse, .rarity-DIVINE, .rarity-ABSOLUTE,
     .battle-window .fighter.hit-flash .card-front::after,
     .battle-window .fighter.crit-flash .card-front::after,
     .battle-window .fighter.heal-flash .card-front::after,
     .battle-window .fighter.curse-flash .card-front::after,
     .battle-window .fighter.miss-dodge,
-    .battle-window .fighter .damage-pop {
+    .battle-window .fighter .damage-pop,
+    .die.rolling,
+    .die.roll-out {
         animation: none;
     }
     .battle-window .fighter .card-flip { transition: none; }

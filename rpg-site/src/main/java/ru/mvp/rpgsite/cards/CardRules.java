@@ -17,6 +17,8 @@ public final class CardRules {
     public static final int MAX_MANA = 10;
     public static final int CRIT_CHANCE = 15;
     public static final int CRIT_MANA = 3;
+    public static final int DEFEND_BUFF_MANA = 3;
+    public static final int DEFEND_PROTECT_MANA = 5;
 
     public record Rarity(String code, String label) {
     }
@@ -386,6 +388,9 @@ public final class CardRules {
     }
 
     public static int manaCost(int slot, String skillType) {
+        if ("HEAL".equals(skillType)) {
+            return 3;
+        }
         return switch (slot) {
             case 2 -> 2;
             case 3 -> 3;
@@ -394,8 +399,35 @@ public final class CardRules {
             case 11 -> 2;
             case 12 -> 2;
             case 13 -> 3;
-            default -> "HEAL".equals(skillType) ? 2 : "CURSE".equals(skillType) ? 3 : 2;
+            default -> "CURSE".equals(skillType) ? 3 : 2;
         };
+    }
+
+    public static int healManaCost(int power) {
+        if (power >= 8) {
+            return 5;
+        }
+        if (power >= 5) {
+            return 4;
+        }
+        return 3;
+    }
+
+    public static int skillManaCost(String skillType, int slot, int power, int storedCost) {
+        if ("HEAL".equals(skillType)) {
+            return healManaCost(power);
+        }
+        return storedCost > 0 ? storedCost : manaCost(slot, skillType);
+    }
+
+    public static int defendManaCost(String action) {
+        if ("BUFF".equals(action)) {
+            return DEFEND_BUFF_MANA;
+        }
+        if ("PROTECT".equals(action)) {
+            return DEFEND_PROTECT_MANA;
+        }
+        return 0;
     }
 
     public static String effectKind(String skillType, int slot) {
@@ -606,6 +638,26 @@ public final class CardRules {
 
     public static boolean canProtect(String classCode) {
         return "TANK".equals(classCode) || "WARRIOR".equals(classCode) || "MAGE".equals(classCode);
+    }
+
+    public static boolean canProtect(BattleState.Fighter fighter) {
+        if (fighter == null || fighter.hp <= 0) {
+            return false;
+        }
+        if (fighter.hero && fighter.wardRank >= 1) {
+            return true;
+        }
+        return canProtect(fighter.classCode);
+    }
+
+    public static boolean canBuff(BattleState.Fighter fighter) {
+        if (fighter == null || fighter.hp <= 0) {
+            return false;
+        }
+        if (fighter.hero) {
+            return fighter.wardRank >= 1;
+        }
+        return true;
     }
 
     public static boolean frontClass(String classCode) {

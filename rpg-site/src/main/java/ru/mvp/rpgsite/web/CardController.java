@@ -71,7 +71,7 @@ public class CardController {
             return "cards-buy";
         }
         game.ensureRating(user.getId());
-        if (!game.hasCollection(user.getId())) {
+        if (game.needsCardFill(user.getId())) {
             return "redirect:/cards/deck";
         }
         model.addAttribute("cards", game.collection(user.getId()));
@@ -95,7 +95,7 @@ public class CardController {
     public String hero(Principal principal, RedirectAttributes redirect) {
         try {
             UserAccount user = requireAccess(principal);
-            if (!game.hasCollection(user.getId())) {
+            if (game.needsCardFill(user.getId())) {
                 return "redirect:/cards/deck";
             }
             Long heroCardId = game.mainHeroCardId(user.getId());
@@ -133,7 +133,7 @@ public class CardController {
             boolean taken = game.openStarterCard(starter, slot);
             if (taken) {
                 spells.ensureLoadout(starter.getId());
-                redirect.addFlashAttribute("message", "Пять открытых карт получены. Первая открытая карта стала главным героем. С собой можно взять до 10 заклинаний.");
+                redirect.addFlashAttribute("message", "Колода снова собрана до 5 карт. С собой можно взять до 10 заклинаний.");
             }
             return "redirect:/cards/deck";
         } catch (BusinessException ex) {
@@ -202,10 +202,12 @@ public class CardController {
     public String deck(Principal principal, Model model, RedirectAttributes redirect) {
         try {
             UserAccount user = requireAccess(principal);
-            if (!game.hasCollection(user.getId())) {
+            if (game.needsCardFill(user.getId())) {
                 List<CardGameService.DraftCard> offer = game.starterOffer(user);
                 model.addAttribute("offer", offer);
                 model.addAttribute("openedCount", offer.stream().filter(CardGameService.DraftCard::opened).count());
+                model.addAttribute("cardsNeeded", game.cardsNeeded(user.getId()));
+                model.addAttribute("refill", game.hasCollection(user.getId()));
                 return "cards-draft";
             }
             spells.ensureLoadout(user.getId());
@@ -220,6 +222,8 @@ public class CardController {
             model.addAttribute("error", ex.getMessage());
             model.addAttribute("offer", List.of());
             model.addAttribute("openedCount", 0);
+            model.addAttribute("cardsNeeded", CardRules.DECK_SIZE);
+            model.addAttribute("refill", false);
             return "cards-draft";
         }
     }
@@ -246,7 +250,7 @@ public class CardController {
     public String battleDeck(Principal principal, Model model, RedirectAttributes redirect) {
         try {
             UserAccount user = requireAccess(principal);
-            if (!game.hasCollection(user.getId())) {
+            if (game.needsCardFill(user.getId())) {
                 return "redirect:/cards/deck";
             }
             CardBattle active = battleRepo.findActiveForUser(user.getId()).orElse(null);

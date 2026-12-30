@@ -453,7 +453,7 @@ public final class HeroTree {
     }
 
     private static SkillSpec heal(String name, int power, int cost) {
-        return new SkillSpec(name, "HEAL", "HEAL", power, 0, cost);
+        return new SkillSpec(name, "HEAL", "HEAL", power, 0, CardRules.healManaCost(power));
     }
 
     private static SkillSpec weaken(String name, int power, int turns, int cost) {

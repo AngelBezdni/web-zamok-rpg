@@ -123,6 +123,17 @@ public class CardBattleApiController {
         }
     }
 
+    @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/roll")
+    public ResponseEntity<Map<String, Object>> roll(Principal principal, @PathVariable String publicId) {
+        try {
+            UserAccount user = requireAccess(principal);
+            CardBattle battle = battles.roll(user, publicId);
+            return ResponseEntity.ok(snapshot(user, battle, null));
+        } catch (BusinessException ex) {
+            return error(ex);
+        }
+    }
+
     @PostMapping("/cards/battle/{publicId:[0-9a-fA-F-]{36}}/formation")
     public ResponseEntity<Map<String, Object>> formation(
             Principal principal,

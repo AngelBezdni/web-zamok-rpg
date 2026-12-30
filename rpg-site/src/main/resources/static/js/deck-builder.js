@@ -28,13 +28,27 @@ function skillTitle(name) {
     return cut >= 0 ? text.slice(cut + 2) : text;
 }
 
+function skillMini(skill, compact) {
+    const open = skill.open !== false;
+    const title = skillTitle(skill.name)
+        + (open ? '' : ' · откроется на ' + skill.slot + '★')
+        + (skill.effect || skill.brief ? ' · ' + (skill.effect || skill.brief) : '');
+    if (!skill.imageUrl) {
+        const tail = open
+            ? ' · ' + (skill.brief || skill.effect || '')
+            : ' · откроется на ' + skill.slot + '★';
+        return '<span class="' + (open ? 'skill-open' : 'skill-locked') + '" title="' + escapeHtml(title) + '">'
+            + escapeHtml(skill.slot + '. ' + skillTitle(skill.name) + tail) + '</span>';
+    }
+    return '<span class="skill-mini' + (compact ? ' compact' : '') + (open ? '' : ' locked') + '" title="' + escapeHtml(title) + '">'
+        + '<img src="' + escapeHtml(skill.imageUrl) + '" alt="' + escapeHtml(skillTitle(skill.name)) + '">'
+        + '<span class="mini-mana">' + escapeHtml(String(skill.manaCost || 0)) + '</span>'
+        + '<span class="mini-name">' + escapeHtml(skillTitle(skill.name)) + '</span>'
+        + '</span>';
+}
+
 function skillFace(skill) {
-    const open = Boolean(skill.open);
-    const tail = open
-        ? ' · ' + (skill.brief || skill.effect || '')
-        : ' · откроется на ' + skill.slot + '★';
-    return '<span class="' + (open ? 'skill-open' : 'skill-locked') + '">'
-        + escapeHtml(skill.slot + '. ' + skillTitle(skill.name) + tail) + '</span>';
+    return skillMini(skill, true);
 }
 
 function raceBadge(card) {
@@ -48,10 +62,6 @@ function cardFace(card) {
     const image = card.imageUrl
         ? '<img src="' + escapeHtml(card.imageUrl) + '" alt="' + escapeHtml(card.name) + '">'
         : '';
-    const skills = (card.skills || []).map(skillFace).join('')
-        + (card.heroSkills || []).map(skill => '<span class="skill-open"><span>'
-            + escapeHtml((skill.slot > 0 ? 'Герой. ' : '') + skill.name)
-            + '</span><span> · ' + escapeHtml(skill.brief || skill.effect || '') + '</span></span>').join('');
     return '<span class="card-face-art">' + image
         + '<span class="card-badge card-level">' + escapeHtml(card.stars + '★') + '</span>'
         + raceBadge(card)
@@ -60,41 +70,48 @@ function cardFace(card) {
         + '<span class="card-face-caption"><strong class="card-face-name">' + escapeHtml(card.name) + '</strong>'
         + '<span class="card-face-skills"><span class="eyebrow">'
         + escapeHtml(card.raceName + ' · ' + (card.className || '') + ' · ' + (card.rarityLabel || card.rarity || ''))
-        + '</span>' + skills + '</span></span>';
+        + '</span></span></span>';
 }
 
 function fitDeckCards(container, count, minWidth, extraHeight) {
     if (!container) return 8;
     const ratio = 5 / 7;
     const gap = 10;
-    const width = Math.max(container.clientWidth, minWidth);
-    const height = Math.max(container.clientHeight - (extraHeight || 0), Math.round(minWidth / ratio));
+    const width = Math.max(container.clientWidth, 1);
+    const height = Math.max(container.clientHeight - (extraHeight || 0), 1);
     const total = Math.max(1, count);
+    const sizeFor = (cols, rows) => {
+        const cellW = (width - gap * (cols - 1)) / cols;
+        const cellH = (height - gap * (rows - 1)) / rows;
+        return Math.min(cellW, cellH * ratio, width);
+    };
     let bestW = 0;
     let bestCols = 1;
-    for (let cols = 1; cols <= total; cols++) {
-        const rows = Math.ceil(total / cols);
-        let cardW = (width - gap * (cols - 1)) / cols;
-        let cardH = cardW / ratio;
-        if (cardH * rows + gap * (rows - 1) > height) {
-            cardH = (height - gap * (rows - 1)) / rows;
-            cardW = cardH * ratio;
-        }
-        if (cardW >= minWidth && cardW > bestW) {
+    let pageSize = total;
+    for (let rows = 1; rows <= total; rows++) {
+        const cols = Math.ceil(total / rows);
+        const cardW = sizeFor(cols, rows);
+        if (cardW >= Math.min(minWidth, height * ratio) && cardW > bestW) {
             bestW = cardW;
             bestCols = cols;
         }
     }
-    let pageSize = total;
     if (bestW < minWidth) {
         bestCols = Math.max(1, Math.floor((width + gap) / (minWidth + gap)));
         const rows = Math.max(1, Math.floor((height + gap) / (minWidth / ratio + gap)));
-        bestW = Math.min(minWidth + 20, (width - gap * (bestCols - 1)) / bestCols);
-        pageSize = bestCols * rows;
+        bestW = sizeFor(bestCols, rows);
+        pageSize = Math.max(1, bestCols * rows);
+        if (bestW < 48) {
+            bestW = Math.max(48, Math.min(sizeFor(1, 1), minWidth));
+            bestCols = 1;
+            pageSize = 1;
+        }
     }
+    bestW = Math.min(Math.max(48, bestW), height * ratio, width);
     container.style.setProperty('--card-w', Math.floor(bestW) + 'px');
     container.style.setProperty('--card-h', Math.floor(bestW / ratio) + 'px');
-    container.style.gridTemplateColumns = 'repeat(' + bestCols + ', ' + Math.floor(bestW) + 'px)';
+    container.style.gridTemplateColumns = 'repeat(' + bestCols + ', minmax(0, 1fr))';
+    container.style.justifyContent = 'stretch';
     return pageSize;
 }
 
@@ -108,9 +125,78 @@ function escapeHtml(text) {
     }[ch]));
 }
 
+function fitDeckSlots() {
+    const root = document.getElementById('deckSlots');
+    if (!root) return;
+    const ratio = 5 / 7;
+    const gap = 12;
+    const label = 22;
+    const width = Math.max(root.clientWidth, 1);
+    const height = Math.max(root.clientHeight - label, 1);
+    const slotW = Math.max(48, (width - gap * 4) / 5);
+    let cardW = Math.min(slotW, height * ratio);
+    let cardH = cardW / ratio;
+    if (cardH > height) {
+        cardH = height;
+        cardW = cardH * ratio;
+    }
+    root.style.setProperty('--card-w', Math.floor(cardW) + 'px');
+    root.style.setProperty('--card-h', Math.floor(cardH) + 'px');
+    root.style.gridTemplateColumns = 'repeat(5, minmax(0, 1fr))';
+}
+
+function fitSpellSlots() {
+    const root = document.getElementById('spellSlots');
+    if (!root || root.clientWidth < 2 || root.clientHeight < 2) return;
+    const gap = 8;
+    const label = 18;
+    const width = Math.max(root.clientWidth, 1);
+    const height = Math.max(root.clientHeight, 1);
+    const cellW = (width - gap * 4) / 5;
+    const cellH = Math.max(48, (height - gap) / 2 - label);
+    const cardW = Math.max(72, cellW - 8);
+    const cardH = Math.max(64, cellH - 8);
+    root.style.setProperty('--card-w', Math.floor(cardW) + 'px');
+    root.style.setProperty('--card-h', Math.floor(cardH) + 'px');
+    root.style.gridTemplateColumns = 'repeat(5, minmax(0, 1fr))';
+    root.style.gridTemplateRows = 'repeat(2, minmax(0, 1fr))';
+}
+
+function fitSpellPool() {
+    const root = document.getElementById('spellPool');
+    if (!root || root.clientWidth < 2 || root.clientHeight < 2) return 1;
+    const gap = 10;
+    const width = Math.max(root.clientWidth, 1);
+    const height = Math.max(root.clientHeight, 1);
+    const total = Math.max(1, unusedSpells().length);
+    const minW = 148;
+    let cols = Math.max(1, Math.min(total, Math.floor((width + gap) / (minW + gap))));
+    let cardW = (width - gap * (cols - 1)) / cols - 8;
+    let cardH = Math.min(height - 4, Math.max(96, cardW * 1.15));
+    if (cardH > height - 4) {
+        cardH = Math.max(72, height - 4);
+    }
+    const rows = Math.max(1, Math.floor((height + gap) / (cardH + gap)));
+    root.style.setProperty('--card-w', Math.floor(cardW) + 'px');
+    root.style.setProperty('--card-h', Math.floor(cardH) + 'px');
+    root.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+    root.style.justifyContent = 'stretch';
+    return Math.max(1, cols * rows);
+}
+
+function refitDeckCards() {
+    fitDeckSlots();
+    fitSpellSlots();
+    const pool = document.getElementById('deckPool');
+    if (pool && deckTab === 'heroes') poolPageSize();
+    const spellPool = document.getElementById('spellPool');
+    if (spellPool && deckTab === 'spells') fitSpellPool();
+}
+
 function inspectCard(cardId) {
     inspectId = cardId ? String(cardId) : null;
     renderInspect();
+    refitDeckCards();
     document.querySelectorAll('.deck-card, .deck-slot').forEach(node => {
         const id = node.dataset.cardId || '';
         node.classList.toggle('inspected', Boolean(inspectId) && id === inspectId);
@@ -131,17 +217,15 @@ function inspectHtml(card) {
     const image = card.imageUrl
         ? '<img src="' + escapeHtml(card.imageUrl) + '" alt="' + escapeHtml(card.name) + '">'
         : '<div></div>';
-    const skills = (card.skills || []).map(skill => {
-        const tail = skill.open
-            ? ' · ' + (skill.effect || skill.brief || '')
-            : ' · откроется на ' + skill.slot + '★';
-        return '<li class="' + (skill.open ? 'skill-open' : 'skill-locked') + '">'
-            + escapeHtml(skill.slot + '. ' + skillTitle(skill.name) + tail) + '</li>';
-    }).join('') + (card.heroSkills || []).map(skill => {
-        return '<li class="skill-open">'
+    const pictured = []
+        .concat(card.skills || [])
+        .concat(card.heroSkills || [])
+        .filter(skill => skill.imageUrl);
+    const notes = (card.heroSkills || []).filter(skill => !skill.imageUrl);
+    const skills = pictured.map(skill => '<li>' + skillMini(skill, false) + '</li>').join('')
+        + notes.map(skill => '<li class="skill-open deck-inspect-note">'
             + escapeHtml((skill.slot > 0 ? 'Герой. ' : '') + skill.name + ' · ' + (skill.effect || skill.brief || ''))
-            + '</li>';
-    }).join('');
+            + '</li>').join('');
     const onTable = slots.includes(String(card.playerCardId));
     return '<div class="deck-inspect-head">'
         + '<h3>Навыки карты</h3>'
@@ -199,7 +283,7 @@ function clearSlot(slotIndex) {
 
 function renderSlots() {
     const root = document.getElementById('deckSlots');
-    fitDeckCards(root, 5, 108, 22);
+    fitDeckSlots();
     root.innerHTML = '';
     slots.forEach((cardId, index) => {
         const cell = document.createElement('div');
@@ -267,6 +351,7 @@ function renderPool() {
     const root = document.getElementById('deckPool');
     root.innerHTML = '';
     const available = poolCards();
+    root.parentElement?.classList.toggle('is-empty', available.length === 0);
     const size = poolPageSize();
     const pages = Math.max(1, Math.ceil(available.length / size));
     poolPage = Math.min(poolPage, pages - 1);
@@ -463,7 +548,7 @@ function renderSpellSlots() {
         cell.appendChild(slot);
         root.appendChild(cell);
     });
-    fitDeckCards(root, 10, 72, 18);
+    fitSpellSlots();
 }
 
 function unusedSpells() {
@@ -474,7 +559,8 @@ function renderSpellPool() {
     const root = document.getElementById('spellPool');
     if (!root) return;
     const pool = unusedSpells();
-    const pageSize = fitDeckCards(root, Math.max(pool.length, 1), 72, 0);
+    root.parentElement?.classList.toggle('is-empty', pool.length === 0);
+    const pageSize = fitSpellPool();
     const pages = Math.max(1, Math.ceil(pool.length / pageSize));
     spellPage = Math.min(spellPage, pages - 1);
     root.innerHTML = '';
@@ -548,19 +634,21 @@ function showDeckTab(tab) {
 }
 
 function render() {
+    renderInspect();
     renderSlots();
     renderPool();
     renderSpellSlots();
     renderSpellPool();
     renderInputs();
     renderCombo();
-    renderInspect();
     renderSpellInspect();
     const spellHint = document.querySelector('#spellPane > .muted');
     if (spellHint) {
         const taken = spellSlots.filter(Boolean).length;
         spellHint.textContent = 'С собой взято ' + taken + ' из 10 заклинаний. Только выбранные попадут в бой. Нажмите заклинание, затем свободное место, или перетащите его.';
     }
+    refitDeckCards();
+    requestAnimationFrame(refitDeckCards);
 }
 
 document.querySelector('.deck-builder').addEventListener('submit', event => {

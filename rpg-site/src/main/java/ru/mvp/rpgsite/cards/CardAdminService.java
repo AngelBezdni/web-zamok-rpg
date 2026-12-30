@@ -54,7 +54,7 @@ public class CardAdminService {
                         CardRules.codedEffectNote(kind),
                         skill.getPower(),
                         skill.getDurationTurns(),
-                        skill.getManaCost() > 0 ? skill.getManaCost() : CardRules.manaCost(skill.getSlot(), skill.getSkillType()),
+                        CardRules.skillManaCost(skill.getSkillType(), skill.getSlot(), skill.getPower(), skill.getManaCost()),
                         skill.getDescription()
                 ));
             }
@@ -111,7 +111,7 @@ public class CardAdminService {
                     CardRules.codedEffectNote(spell.getSpellType()),
                     spell.getPower(),
                     spell.getDurationTurns(),
-                    spell.getManaCost(),
+                    "HEAL".equals(spell.getSpellType()) ? CardRules.healManaCost(spell.getPower()) : spell.getManaCost(),
                     spell.getRarity(),
                     CardRules.rarityLabel(spell.getRarity()),
                     spell.isDropEnabled(),
@@ -161,7 +161,8 @@ public class CardAdminService {
         for (CardSkill skill : skills.findByCatalogIdOrderBySlotAsc(card.getId())) {
             form.skills.add(new SkillForm(skill.getSlot(), skill.getName(), skill.getSkillType(),
                     skill.getEffectKind(), skill.getPower(), skill.getDurationTurns(),
-                    skill.getManaCost(), skill.getDescription()));
+                    CardRules.skillManaCost(skill.getSkillType(), skill.getSlot(), skill.getPower(), skill.getManaCost()),
+                    skill.getDescription()));
         }
         while (form.skills.size() < 5) {
             int slot = form.skills.size() + 1;

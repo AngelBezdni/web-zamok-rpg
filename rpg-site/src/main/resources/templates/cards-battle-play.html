@@ -67,9 +67,16 @@
 <main class="battle-layout">
     <section class="arena-board">
         <div class="battle-table-wrap">
-        <aside class="skill-widget" id="skillWidget">
-            <p class="skill-widget-empty" id="skillWidgetEmpty">Наведите на карту, чтобы увидеть активные навыки</p>
+        <aside class="battle-side">
+        <div class="skill-widget" id="skillWidget">
+            <p class="skill-widget-empty" id="skillWidgetEmpty">История боя</p>
             <div id="skillWidgetBody" hidden></div>
+        </div>
+        <div class="spell-bar">
+            <p id="spellMeta">Заклинания</p>
+            <p class="enemy-spells" id="enemySpells">У соперника в руке 0 заклинаний</p>
+            <div id="spellHand" class="spell-hand"></div>
+        </div>
         </aside>
         <div class="poker-table" id="pokerTable">
             <svg class="matchup-arrows" id="matchupArrows" aria-hidden="true">
@@ -87,6 +94,20 @@
                 <div class="battle-row" id="enemyBoard"></div>
             </div>
             <div class="poker-mid" id="matchupHint">Наведите или выберите карту: стрелка показывает, кто бьёт сильнее</div>
+            <div class="dice-stage" id="diceStage" hidden>
+                <div class="dice-side">
+                    <span>Атака</span>
+                    <div class="dice-pair" id="attackDice"></div>
+                    <strong id="attackTotal"></strong>
+                </div>
+                <button type="button" id="rollDiceBtn">Бросить кубики</button>
+                <div class="dice-side">
+                    <span>Защита</span>
+                    <div class="dice-pair" id="defendDice"></div>
+                    <strong id="defendTotal"></strong>
+                </div>
+                <p class="dice-result" id="diceResult"></p>
+            </div>
             <div class="poker-seat poker-ally">
                 <div class="battle-row" id="allyBoard"></div>
                 <h2>Ваши карты</h2>
@@ -94,11 +115,6 @@
         </div>
         </div>
         <div class="sprite-layer" id="spriteLayer" aria-hidden="true"></div>
-        <div class="spell-bar">
-            <p id="spellMeta">Заклинания</p>
-            <p class="enemy-spells" id="enemySpells">У соперника в руке 0 заклинаний</p>
-            <div id="spellHand" class="spell-hand"></div>
-        </div>
         <div class="action-bar">
             <p id="hint">Ходите героем или заклинанием из руки.</p>
             <p id="clashLine" class="clash-line" hidden></p>

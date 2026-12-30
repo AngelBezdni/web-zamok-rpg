@@ -24,6 +24,12 @@ class CardRulesTest {
         assertEquals(5, CardRules.manaCost(5, "CURSE"));
         assertEquals(2, CardRules.manaCost(11, "ATTACK"));
         assertEquals(3, CardRules.manaCost(13, "CURSE"));
+        assertEquals(3, CardRules.manaCost(2, "HEAL"));
+        assertEquals(3, CardRules.healManaCost(4));
+        assertEquals(4, CardRules.healManaCost(7));
+        assertEquals(5, CardRules.healManaCost(8));
+        assertEquals(3, CardRules.defendManaCost("BUFF"));
+        assertEquals(5, CardRules.defendManaCost("PROTECT"));
         assertEquals(10, CardRules.gainMana(9, 3));
         assertEquals(1, HeroTree.upgradeCost(0));
         assertEquals(3, HeroTree.upgradeCost(2));

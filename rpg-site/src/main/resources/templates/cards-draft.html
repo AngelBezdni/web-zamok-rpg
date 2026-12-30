@@ -5,8 +5,9 @@
 <div th:replace="~{fragments/layout :: siteNav('cards')}"></div>
 <main class="wrap world-main">
     <header class="world-bar">
-        <h1>Стартовые карты</h1>
-        <p class="lead" th:if="${offer != null and !#lists.isEmpty(offer)}">Перед вами 20 закрытых карт. Открыть можно только 5. Первые 5 открытых карт вы забираете, первая из них станет главным героем.</p>
+        <h1 th:text="${refill} ? 'Добор карт' : 'Стартовые карты'">Стартовые карты</h1>
+        <p class="lead" th:if="${offer != null and !#lists.isEmpty(offer) and refill}">В коллекции меньше 5 карт. Перед вами закрытые карты. Откройте недостающие <strong th:text="${cardsNeeded}">2</strong>, и колода снова будет полной.</p>
+        <p class="lead" th:if="${offer != null and !#lists.isEmpty(offer) and !refill}">Перед вами 20 закрытых карт. Открыть можно только 5. Первые 5 открытых карт вы забираете, первая из них станет главным героем.</p>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
     </header>
@@ -33,7 +34,7 @@
                 </form>
             </div>
             <div class="world-pager starter-actions">
-                <span th:text="'Открыто ' + ${openedCount} + ' из 5'">Открыто 0 из 5</span>
+                <span th:text="'Открыто ' + ${openedCount} + ' из ' + ${cardsNeeded}">Открыто 0 из 5</span>
             </div>
         </div>
     </section>

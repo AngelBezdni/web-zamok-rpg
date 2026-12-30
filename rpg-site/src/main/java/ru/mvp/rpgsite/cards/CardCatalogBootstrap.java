@@ -83,9 +83,7 @@ public class CardCatalogBootstrap implements ApplicationRunner {
         String kind = skill.getEffectKind() == null || skill.getEffectKind().isBlank()
                 ? CardRules.effectKind(skill.getSkillType(), skill.getSlot())
                 : skill.getEffectKind();
-        int mana = skill.getManaCost() > 0
-                ? skill.getManaCost()
-                : CardRules.manaCost(skill.getSlot(), skill.getSkillType());
+        int mana = CardRules.skillManaCost(skill.getSkillType(), skill.getSlot(), skill.getPower(), skill.getManaCost());
         String manaText = " Стоимость: " + mana + " манны.";
         if ("HEAL".equals(kind) || "HEAL".equals(skill.getSkillType())) {
             return "Лечит выбранного союзника: восстанавливает " + skill.getPower() + " стойкости." + manaText;
@@ -138,7 +136,7 @@ public class CardCatalogBootstrap implements ApplicationRunner {
         skill.setSkillType(type);
         skill.setPower(power);
         skill.setDurationTurns(duration);
-        skill.setManaCost(CardRules.manaCost(slot, type));
+        skill.setManaCost(CardRules.skillManaCost(type, slot, power, 0));
         skill.setEffectKind(CardRules.effectKind(type, slot));
         skill.setDescription(description);
         skills.save(skill);
