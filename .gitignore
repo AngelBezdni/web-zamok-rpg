@@ -9,5 +9,7 @@
 **/mail-outbox.log
 **/card-images/*
 !**/card-images/.gitkeep
+**/downloads/*.apk
+!**/downloads/.gitkeep
 **/application-local.yml
 **/.mvn/wrapper/maven-wrapper.jar

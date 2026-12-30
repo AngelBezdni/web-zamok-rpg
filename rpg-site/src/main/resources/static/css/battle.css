@@ -495,6 +495,29 @@ body.battle-window {
 .arena-board.flash-heal { box-shadow: 0 0 0 2px rgba(143, 191, 122, 0.7); }
 .arena-board.flash-curse { box-shadow: 0 0 0 2px rgba(143, 116, 255, 0.7); }
 
+.battle-window .poker-table .race-hint-btn {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    z-index: 22;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+}
+.battle-window .poker-table .race-hint-btn span { display: none; }
+.battle-window .poker-table .race-hint-overlay {
+    position: absolute;
+    inset: 8px;
+    z-index: 40;
+    border-radius: 16px;
+}
+.battle-window .poker-table .race-hint-panel {
+    width: min(520px, calc(100% - 24px));
+    max-height: calc(100% - 16px);
+}
+
 .poker-table {
     position: relative;
     min-height: 0;
@@ -630,6 +653,7 @@ body.battle-window {
 .battle-window .fighter.guarding {
     z-index: 18;
     filter: drop-shadow(0 0 8px rgba(240, 204, 132, 0.7));
+    transition: transform 480ms ease;
 }
 
 .battle-window .fighter.striking {
@@ -644,6 +668,7 @@ body.battle-window {
 
 .battle-window .fighter.guarded {
     outline: 2px solid #7ec8ff;
+    z-index: 4;
 }
 
 .guard-mark {
@@ -940,7 +965,7 @@ body.battle-window {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 16%;
+    object-position: center top;
     image-rendering: auto;
     background: transparent;
     border-radius: 0;
@@ -1006,8 +1031,10 @@ body.battle-window {
     font-size: clamp(0.52rem, calc(var(--battle-card-w, 140px) * 0.078), 0.76rem);
 }
 
-.battle-window .fighter .card-vitals span:first-child { box-shadow: inset 0 0 0 1px rgba(255, 120, 120, 0.55); }
-.battle-window .fighter .card-vitals span:last-child { box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.6); }
+.battle-window .fighter .card-vitals .vital-hp { box-shadow: inset 0 0 0 1px rgba(255, 120, 120, 0.55); }
+.battle-window .fighter .card-vitals .vital-armor { box-shadow: inset 0 0 0 1px rgba(190, 198, 210, 0.7); }
+.battle-window .fighter .card-vitals .vital-damage { box-shadow: inset 0 0 0 1px rgba(232, 196, 96, 0.75); }
+.battle-window .fighter .card-vitals .vital-mana { box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.6); }
 
 .battle-window .fighter .card-face-caption {
     position: absolute;
@@ -1252,7 +1279,7 @@ body.battle-window {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 16%;
+    object-position: center top;
     image-rendering: auto;
 }
 
@@ -1377,6 +1404,115 @@ body.battle-window {
     .spell-card { width: 48px; min-width: 48px; height: 66px; }
     .spell-hand { max-height: 22vh; }
 }
+
+.race-hint-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(18, 12, 16, 0.86);
+    color: #f0cc84;
+    border: 1px solid rgba(240, 204, 132, 0.45);
+}
+.race-hint-btn svg { width: 22px; height: 22px; }
+.race-hint-overlay,
+.skill-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: rgba(6, 4, 10, 0.72);
+}
+.race-hint-overlay[hidden],
+.skill-overlay[hidden] { display: none !important; }
+.race-hint-panel,
+.skill-overlay-panel {
+    width: min(920px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 16px;
+    border-radius: 16px;
+    background: #161018;
+    border: 1px solid #3a2d44;
+    color: #f7efe4;
+}
+.race-hint-cycles {
+    display: grid;
+    justify-items: center;
+}
+.race-polygon { width: min(520px, 100%); height: auto; }
+.battle-window .vital-bars,
+.drop-window .vital-bars { display: grid; gap: 4px; }
+.battle-window .vital-bar,
+.drop-window .vital-bar {
+    position: relative;
+    height: 16px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.12);
+}
+.battle-window .vital-bar i,
+.drop-window .vital-bar i { display: block; height: 100%; }
+.battle-window .vital-bar b,
+.drop-window .vital-bar b {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #fff7ea;
+    font-size: 10px;
+    line-height: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px #000;
+}
+.battle-window .vital-bar.vital-hp i,
+.drop-window .vital-bar.vital-hp i { background: #c44545; }
+.battle-window .vital-bar.vital-mana i,
+.drop-window .vital-bar.vital-mana i { background: #3d78d8; }
+.battle-window .vital-bar.vital-armor i,
+.drop-window .vital-bar.vital-armor i { background: #8b9098; }
+.battle-window .vital-damage-line,
+.drop-window .vital-damage-line {
+    color: #f0cc84;
+    font-size: clamp(0.5rem, calc(var(--battle-card-w, 140px) * 0.075), 0.72rem);
+    text-align: center;
+}
+.skill-overlay-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+}
+.skill-overlay-cards .skill-mini {
+    width: 128px;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 0 6px;
+}
+.skill-overlay-cards .skill-mini img {
+    height: 128px;
+}
+.skill-overlay-cards .skill-mini .mini-name {
+    position: static;
+    display: block;
+    padding: 4px 6px 0;
+    background: none;
+    color: #fff7ea;
+    font-size: 0.72rem;
+}
+.skill-mini .mini-brief {
+    display: block;
+    margin-top: 2px;
+    padding: 0 6px;
+    font-size: 0.68rem;
+    color: #d7c7b0;
+    line-height: 1.2;
+}
+.skill-overlay-close { margin-bottom: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
     .arena-fog, .arena-ember, .fighter.pulse, .rarity-DIVINE, .rarity-ABSOLUTE,

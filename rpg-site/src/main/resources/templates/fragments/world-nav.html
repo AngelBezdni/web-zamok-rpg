@@ -8,6 +8,7 @@
     <a th:href="@{/cards/battle}" th:classappend="${active}=='battle' ? 'active'">Бой</a>
     <a th:href="@{/cards/rating}" th:classappend="${active}=='rating' ? 'active'">Рейтинг</a>
     <a th:href="@{/cards/order}" th:classappend="${active}=='order' ? 'active'">Заказ</a>
+    <a th:if="${apkAvailable}" th:href="@{${apkDownloadPath}}">Скачать APK</a>
 </nav>
 </body>
 </html>

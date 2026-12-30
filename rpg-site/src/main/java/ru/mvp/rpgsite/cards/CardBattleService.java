@@ -223,6 +223,9 @@ public class CardBattleService {
             if ("ATTACK".equals(action)) {
                 requireReach(actor, enemy, target, false);
             }
+            if ("CURSE".equals(action) && CardRules.holdsMind(target.endurance)) {
+                throw new BusinessException(target.name + " держит броню. Сначала снимите броню, потом действуйте на разум.");
+            }
         }
         if ("HEAL".equals(action)) {
             BattleState.PendingAction heal = new BattleState.PendingAction();
@@ -312,6 +315,9 @@ public class CardBattleService {
             BattleState.Fighter target = enemy.boardCard(targetSlot);
             if (target == null || target.hp <= 0) {
                 throw new BusinessException("Выберите живую вражескую цель.");
+            }
+            if (CardRules.mindEffect(spell.spellType) && CardRules.holdsMind(target.endurance)) {
+                throw new BusinessException(target.name + " держит броню. Сначала снимите броню, потом действуйте на разум.");
             }
         }
         BattleState.PendingAction pending = new BattleState.PendingAction();
@@ -941,6 +947,7 @@ public class CardBattleService {
         fighter.maxHp = card.durability();
         fighter.speed = card.speed();
         fighter.endurance = card.endurance();
+        fighter.maxEndurance = card.endurance();
         fighter.mana = card.startMana();
         fighter.maxMana = CardRules.MAX_MANA;
         fighter.imageUrl = card.imageUrl();
@@ -1054,8 +1061,12 @@ public class CardBattleService {
         if (fighter.speed <= 0) {
             fighter.speed = cardClass.speed();
         }
-        if (fighter.endurance <= 0) {
+        if (fighter.maxEndurance <= 0 && fighter.endurance > 0) {
+            fighter.maxEndurance = fighter.endurance;
+        } else if (fighter.maxEndurance <= 0 && fighter.endurance <= 0 && cardClass.endurance() > 0
+                && fighter.hp == fighter.maxHp && (fighter.curses == null || fighter.curses.isEmpty())) {
             fighter.endurance = cardClass.endurance();
+            fighter.maxEndurance = fighter.endurance;
         }
         fighter.accuracy = CardRules.accuracy(fighter.intellect, cardClass.accuracy(), fighter.speed);
         fighter.missChance = CardRules.missChance(fighter.intellect, cardClass.accuracy(), fighter.speed);
@@ -1080,8 +1091,8 @@ public class CardBattleService {
                 fighter.strength, fighter.intellect, fighter.damage, attackPower + bladeBonus, weaken, 1.0);
         fighter.attackMin = range[0];
         fighter.attackMax = range[1];
-        List<String> preyRaces = matchupRaces(fighter.raceCode, 1.25);
-        List<String> toughRaces = matchupRaces(fighter.raceCode, 0.80);
+        List<String> preyRaces = advantageRaces(fighter.raceCode);
+        List<String> toughRaces = threatenedBy(fighter.raceCode);
         fighter.preyRaces = preyRaces;
         fighter.toughRaces = toughRaces;
         for (BattleState.SkillView skill : fighter.skills) {
@@ -1128,10 +1139,10 @@ public class CardBattleService {
         return skill.slot == 5 ? "DOT" : "WEAKEN";
     }
 
-    private List<String> matchupRaces(String attacker, double multiplier) {
+    private List<String> advantageRaces(String attacker) {
         List<String> races = new ArrayList<>();
         for (CardRaceMatchup row : matchups.findByAttackerCode(attacker)) {
-            if (row.getMultiplier() != null && Math.abs(row.getMultiplier().doubleValue() - multiplier) < 0.001) {
+            if (row.getDiceBonus() > 0) {
                 races.add(row.getDefenderCode());
             }
         }
@@ -1139,17 +1150,34 @@ public class CardBattleService {
         return races;
     }
 
+    private List<String> threatenedBy(String defender) {
+        List<String> races = new ArrayList<>();
+        for (CardRaceMatchup row : matchups.findByDefenderCode(defender)) {
+            if (row.getDiceBonus() > 0) {
+                races.add(row.getAttackerCode());
+            }
+        }
+        races.sort(Comparator.comparingInt(CardRules::raceOrder));
+        return races;
+    }
+
+    private int raceDiceBonus(BattleState.Fighter actor, BattleState.Fighter target) {
+        if (actor == null || target == null || actor.raceCode == null || target.raceCode == null) {
+            return 0;
+        }
+        return matchups.findByAttackerCodeAndDefenderCode(actor.raceCode, target.raceCode)
+                .map(CardRaceMatchup::getDiceBonus)
+                .orElse(0);
+    }
+
     private int hit(BattleState.Fighter actor, BattleState.Fighter target, int skillPower) {
-        double multiplier = matchups.findByAttackerCodeAndDefenderCode(actor.raceCode, target.raceCode)
-                .map(row -> row.getMultiplier().doubleValue())
-                .orElse(1.0);
         int weaken = actor.curses.stream()
                 .filter(curse -> "WEAKEN".equals(curse.kind))
                 .mapToInt(curse -> curse.power)
                 .sum();
         int bonus = actor.hero ? HeroTree.hitBonus(actor.heroCode, actor.bladeRank) : 0;
         int[] range = CardRules.damageRange(
-                actor.strength, actor.intellect, actor.damage, skillPower + bonus, weaken, multiplier);
+                actor.strength, actor.intellect, actor.damage, skillPower + bonus, weaken, 1.0);
         return range[0] + random.nextInt(range[1] - range[0] + 1);
     }
 
@@ -1158,11 +1186,15 @@ public class CardBattleService {
             List<BattleState.Curse> left = new ArrayList<>();
             for (BattleState.Curse curse : fighter.curses) {
                 if ("DOT".equals(curse.kind) && fighter.hp > 0) {
-                    int tick = CardRules.endureHit(curse.power, fighter.endurance);
-                    fighter.hp = Math.max(0, fighter.hp - tick);
-                    state.log.add(fighter.name + " теряет " + tick + " от «" + curse.name + "».");
-                    pushEvent(state, "DOT", side, fighter, slotOf(side, fighter), side, fighter, slotOf(side, fighter),
-                            0, null, "DOT", tick, false, false, fighter.hp == 0, "idle");
+                    if (CardRules.holdsMind(fighter.endurance)) {
+                        state.log.add(fighter.name + " держит броню, «" + curse.name + "» не действует.");
+                    } else {
+                        int tick = Math.max(0, curse.power);
+                        fighter.hp = Math.max(0, fighter.hp - tick);
+                        state.log.add(fighter.name + " теряет " + tick + " от «" + curse.name + "».");
+                        pushEvent(state, "DOT", side, fighter, slotOf(side, fighter), side, fighter, slotOf(side, fighter),
+                                0, null, "DOT", tick, false, false, fighter.hp == 0, "idle");
+                    }
                 }
                 curse.turnsLeft -= 1;
                 if (curse.turnsLeft > 0 && fighter.hp > 0) {
@@ -1265,9 +1297,12 @@ public class CardBattleService {
             }
             return attack;
         }
-        AiMove curse = findMove(me, "CURSE", "ENEMY", slotOf(enemy, weakestEnemy));
-        if (curse != null) {
-            return curse;
+        BattleState.Fighter openMind = weakestUnarmored(enemy);
+        if (openMind != null) {
+            AiMove curse = findMove(me, "CURSE", "ENEMY", slotOf(enemy, openMind));
+            if (curse != null) {
+                return curse;
+            }
         }
         return findMove(me, "HEAL", "ALLY", weakestAlly == null ? 0 : slotOf(me, weakestAlly));
     }
@@ -1306,6 +1341,33 @@ public class CardBattleService {
             }
         }
         return weakest;
+    }
+
+    private BattleState.Fighter weakestUnarmored(BattleState.Side side) {
+        BattleState.Fighter weakest = null;
+        for (BattleState.Fighter fighter : side.board) {
+            if (fighter == null || fighter.hp <= 0 || CardRules.holdsMind(fighter.endurance)) {
+                continue;
+            }
+            if (weakest == null || fighter.hp < weakest.hp) {
+                weakest = fighter;
+            }
+        }
+        return weakest;
+    }
+
+    private int applyHit(BattleState state, BattleState.Fighter target, int damage) {
+        CardRules.Absorb hit = CardRules.absorb(damage, target.endurance);
+        target.endurance = hit.armorLeft();
+        if (target.maxEndurance < hit.armorLost() + hit.armorLeft()) {
+            target.maxEndurance = hit.armorLost() + hit.armorLeft();
+        }
+        target.hp = Math.max(0, target.hp - hit.hpLost());
+        if (hit.armorLost() > 0) {
+            state.log.add(target.name + " теряет " + hit.armorLost() + " брони. Броня " + target.endurance
+                    + (target.maxEndurance > 0 ? "/" + target.maxEndurance : "") + ".");
+        }
+        return hit.hpLost();
     }
 
     private int slotOf(BattleState.Side side, BattleState.Fighter fighter) {
@@ -1444,11 +1506,15 @@ public class CardBattleService {
             if (damage != null) {
                 return damage;
             }
-            AiSpell curse = findSpell(me, "DOT", "ENEMY", slotOf(enemy, weakestEnemy));
-            if (curse != null) {
-                return curse;
+            BattleState.Fighter openMind = weakestUnarmored(enemy);
+            if (openMind != null) {
+                AiSpell curse = findSpell(me, "DOT", "ENEMY", slotOf(enemy, openMind));
+                if (curse != null) {
+                    return curse;
+                }
+                return findSpell(me, "WEAKEN", "ENEMY", slotOf(enemy, openMind));
             }
-            return findSpell(me, "WEAKEN", "ENEMY", slotOf(enemy, weakestEnemy));
+            return null;
         }
         return null;
     }
@@ -1723,20 +1789,7 @@ public class CardBattleService {
                 beginRoll(battle, state);
                 return;
             }
-            clash.attackTotal = clash.attackDie1 + clash.attackDie2;
-            clash.defendTotal = clash.defendDie1 + clash.defendDie2 + Math.max(0, pending.defendBonus);
-            clash.contested = true;
-            clash.hit = clash.attackTotal > clash.defendTotal;
-            hit = clash.hit;
-            crit = hit && clash.attackDie1 == clash.attackDie2;
-            String passed = "ATTACK".equals(pending.action) ? ". Удар прошёл." : ". Действие прошло.";
-            clash.summary = "Атака " + clash.attackTotal + " против защиты " + clash.defendTotal
-                    + (pending.defendBonus > 0 ? " (усиление +" + pending.defendBonus + ")" : "")
-                    + (hit ? passed : ". Защита удержала.");
-            state.lastClash = clash;
-            state.log.add(clash.summary + " Кубики атаки " + clash.attackDie1 + "+" + clash.attackDie2
-                    + ", защиты " + clash.defendDie1 + "+" + clash.defendDie2 + ".");
-            if (hit && target != null) {
+            if (target != null) {
                 BattleState.Fighter intercepted = intercept(actorSide, targetSide, actor, target, pending);
                 if (intercepted != null && intercepted != target) {
                     state.log.add(intercepted.name + " принимает удар вместо " + target.name + ".");
@@ -1744,6 +1797,23 @@ public class CardBattleService {
                     pending.targetSlot = slotOf(targetSide, intercepted);
                 }
             }
+            clash.attackBonus = raceDiceBonus(actor, target);
+            clash.attackTotal = clash.attackDie1 + clash.attackDie2 + clash.attackBonus;
+            clash.defendTotal = clash.defendDie1 + clash.defendDie2 + Math.max(0, pending.defendBonus);
+            clash.contested = true;
+            clash.hit = clash.attackTotal > clash.defendTotal;
+            hit = clash.hit;
+            crit = hit && clash.attackDie1 == clash.attackDie2;
+            String passed = "ATTACK".equals(pending.action) ? ". Удар прошёл." : ". Действие прошло.";
+            String attackRoll = clash.attackDie1 + "+" + clash.attackDie2
+                    + (clash.attackBonus > 0 ? "+" + clash.attackBonus + " раса" : "")
+                    + " = " + clash.attackTotal;
+            clash.summary = "Атака " + clash.attackTotal + " против защиты " + clash.defendTotal
+                    + (pending.defendBonus > 0 ? " (усиление +" + pending.defendBonus + ")" : "")
+                    + (hit ? passed : ". Защита удержала.");
+            state.lastClash = clash;
+            state.log.add(clash.summary + " Кубики атаки " + attackRoll
+                    + ", защиты " + clash.defendDie1 + "+" + clash.defendDie2 + ".");
         } else {
             state.lastClash = null;
         }
@@ -1781,6 +1851,10 @@ public class CardBattleService {
             return;
         }
         BattleState.SkillView skill = skillOf(actor, pending.skillSlot, pending.action);
+        if ("CURSE".equals(pending.action) && CardRules.holdsMind(target.endurance)) {
+            state.log.add(target.name + " держит броню. «" + skill.name + "» не действует на разум.");
+            return;
+        }
         int cost = skill.manaCost > 0 ? skill.manaCost : CardRules.manaCost(skill.slot, skill.skillType);
         if (actor.mana < cost) {
             state.log.add(actor.name + " не может оплатить заявленное действие.");
@@ -1811,19 +1885,19 @@ public class CardBattleService {
         if (target.hero) {
             dealt = Math.max(1, dealt - HeroTree.guard(target.heroCode, target.wardRank));
         }
-        dealt = CardRules.endureHit(dealt, target.endurance);
         if (crit) {
             dealt = Math.max(dealt + 1, (int) Math.ceil(dealt * 1.5));
         }
-        target.hp = Math.max(0, target.hp - dealt);
+        int hpLost = applyHit(state, target, dealt);
         if (crit) {
             int before = actor.mana;
             actor.mana = CardRules.gainMana(actor.mana, CardRules.CRIT_MANA);
-            state.log.add(actor.name + " наносит критический удар " + target.name + " на " + dealt
+            state.log.add(actor.name + " наносит критический удар " + target.name + " на " + hpLost
                     + ". Манна карты резко растёт: " + before + " → " + actor.mana + ".");
         } else {
-            state.log.add(actor.name + " бьёт " + target.name + " на " + dealt + ".");
+            state.log.add(actor.name + " бьёт " + target.name + " на " + hpLost + ".");
         }
+        dealt = hpLost;
         boolean died = target.hp == 0;
         if (died) {
             state.log.add(target.name + " падает.");
@@ -1857,6 +1931,13 @@ public class CardBattleService {
         }
         if (caster.mana < spell.manaCost) {
             throw new BusinessException("Не хватает манны. Нужно " + spell.manaCost + ", есть " + caster.mana + ".");
+        }
+        if (("WEAKEN".equals(spell.spellType) || "DOT".equals(spell.spellType) || CardRules.mindEffect(spell.spellType))) {
+            BattleState.Fighter mindTarget = forcedTarget != null ? forcedTarget : enemy.boardCard(targetSlot);
+            if (mindTarget != null && CardRules.holdsMind(mindTarget.endurance)) {
+                state.log.add(mindTarget.name + " держит броню. «" + spell.name + "» не действует на разум.");
+                return;
+            }
         }
         caster.mana -= spell.manaCost;
         if ("HEAL".equals(spell.spellType)) {
@@ -1896,8 +1977,7 @@ public class CardBattleService {
             if (target == null || target.hp <= 0) {
                 throw new BusinessException("Выберите живую вражескую цель.");
             }
-            int dealt = CardRules.endureHit(spell.power, target.endurance);
-            target.hp = Math.max(0, target.hp - dealt);
+            int dealt = applyHit(state, target, spell.power);
             state.log.add(me.username + " играет «" + spell.name + "» и наносит " + dealt + " урона " + target.name + ".");
             boolean died = target.hp == 0;
             if (died) {

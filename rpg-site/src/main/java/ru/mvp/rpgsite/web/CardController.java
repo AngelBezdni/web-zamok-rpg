@@ -88,6 +88,7 @@ public class CardController {
             pendingDropId = battleRepo.findById(pending.getBattleId()).map(CardBattle::getPublicId).orElse(null);
         }
         model.addAttribute("pendingDropId", pendingDropId);
+        model.addAttribute("raceHint", game.raceHint());
         return "cards";
     }
 
@@ -158,6 +159,7 @@ public class CardController {
             model.addAttribute("heroTree", game.heroTree(user.getId(), id));
             model.addAttribute("previewHeroSkills", game.previewHeroSkills(user.getId(), id));
             model.addAttribute("tab", "tree".equals(requestTab) ? "tree" : "overview");
+            model.addAttribute("raceHint", game.raceHint());
             return "cards-card";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
@@ -217,6 +219,7 @@ public class CardController {
             model.addAttribute("spells", spells.collection(user.getId()));
             model.addAttribute("spellDeck", spells.deck(user.getId()));
             model.addAttribute("comboLines", comboLines(deck));
+            model.addAttribute("raceHint", game.raceHint());
             return "cards-deck";
         } catch (BusinessException ex) {
             model.addAttribute("error", ex.getMessage());
@@ -412,6 +415,7 @@ public class CardController {
             model.addAttribute("phase", state.phase);
             model.addAttribute("pending", battles.visiblePending(state, user.getId()));
             model.addAttribute("lastClash", state.lastClash);
+            model.addAttribute("raceHint", game.raceHint());
             return "cards-battle-play";
         } catch (BusinessException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());

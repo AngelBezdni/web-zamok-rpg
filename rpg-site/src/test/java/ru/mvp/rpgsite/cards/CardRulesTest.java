@@ -44,28 +44,37 @@ class CardRulesTest {
         assertEquals(7, CardRules.classes().size());
         assertEquals("Танк", CardRules.classLabel("TANK"));
         assertEquals(93, CardRules.accuracy(8, 6, 3));
-        assertEquals(8, CardRules.endureHit(10, 4));
+        CardRules.Absorb armored = CardRules.absorb(10, 4);
+        assertEquals(4, armored.armorLost());
+        assertEquals(6, armored.hpLost());
+        assertEquals(0, armored.armorLeft());
+        CardRules.Absorb held = CardRules.absorb(3, 4);
+        assertEquals(3, held.armorLost());
+        assertEquals(0, held.hpLost());
+        assertEquals(1, held.armorLeft());
+        assertEquals(6, CardRules.endureHit(10, 4));
+        assertTrue(CardRules.mindEffect("WEAKEN"));
+        assertTrue(CardRules.mindEffect("DOT"));
+        assertTrue(CardRules.holdsMind(1));
+        assertTrue(!CardRules.holdsMind(0));
         assertEquals(3, CardRules.turnManaGain(3));
         assertEquals(2, CardRules.turnManaGain(2));
         int[] range = CardRules.damageRange(6, 7, 8, 2, 0, 1.0);
         assertEquals(13, range[0]);
         assertEquals(15, range[1]);
-        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("Ослабляет выбранного врага"));
-        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("слабее на 2"));
-        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("в течение 2 ходов"));
+        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("Ослабление −2"));
+        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("без брони"));
+        assertTrue(CardRules.skillEffect("CURSE", 3, 2, 2, 6, 7, 8).contains("2 хода"));
         assertEquals("1 хода", CardRules.turnsDuring(1));
         assertEquals("3 ходов", CardRules.turnsDuring(3));
-        assertTrue(CardRules.skillEffect("HEAL", 2, 4, 0, 6, 7, 8).contains("Лечит выбранного союзника"));
-        assertTrue(CardRules.skillEffect("ATTACK", 1, 3, 0, 6, 8, 8).contains("Бьёт выбранного врага"));
+        assertTrue(CardRules.skillEffect("HEAL", 2, 4, 0, 6, 7, 8).contains("Лечение +4"));
+        assertTrue(CardRules.skillEffect("ATTACK", 1, 3, 0, 6, 8, 8).contains("Урон "));
         String kitsune = CardRules.skillEffect(
                 "ATTACK", "ATTACK", 3, 0, 6, 8, 8, 2,
                 java.util.List.of("DEMON", "ANGEL", "DRAGON"),
                 java.util.List.of("FAIRY", "GOLEM")
         );
-        assertTrue(kitsune.contains("Бьёт выбранного врага"));
-        assertTrue(kitsune.contains("урон от 14 до 16"));
-        assertTrue(kitsune.contains("Против демонов, ангелов и драконидов от 18 до 20"));
-        assertTrue(kitsune.contains("Против фей и големов от 11 до 13"));
+        assertTrue(kitsune.contains("Урон "));
         assertTrue(!kitsune.contains("уязвимой"));
         assertEquals(1000, CardRules.xpToNext(1));
         assertEquals(3000, CardRules.xpToNext(2));

@@ -44,6 +44,13 @@
     </section>
 
     <section class="card">
+        <h2>Приложение</h2>
+        <p class="muted">В Android-приложение «Этот жестокий мир» входят тем же логином и паролем, что на сайте.</p>
+        <p th:if="${apkAvailable}"><a class="button" th:href="@{${apkDownloadPath}}">Скачать APK</a></p>
+        <p class="muted" th:if="${!apkAvailable}">Установочный файл появится здесь, когда сборка будет лежать на сервере.</p>
+    </section>
+
+    <section class="card">
         <h2>Смена пароля</h2>
         <p class="muted">Новый пароль: не короче 8 символов, со строчной буквой, заглавной буквой и цифрой.</p>
         <form th:action="@{/profile/password}" method="post">

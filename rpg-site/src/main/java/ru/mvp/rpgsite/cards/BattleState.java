@@ -94,6 +94,7 @@ public class BattleState {
         public int missChance;
         public int speed;
         public int endurance;
+        public int maxEndurance;
         public int attackMin;
         public int attackMax;
         public int mana;
@@ -112,6 +113,12 @@ public class BattleState {
         public String idleSpriteUrl;
         public String attackSpriteUrl;
         public String castSpriteUrl;
+        public String assetKey;
+        public String woundedAssetKey;
+        public String deadAssetKey;
+        public String idleSpriteKey;
+        public String attackSpriteKey;
+        public String castSpriteKey;
         public List<String> preyRaces = new ArrayList<>();
         public List<String> toughRaces = new ArrayList<>();
         public List<SkillView> skills = new ArrayList<>();
@@ -123,6 +130,7 @@ public class BattleState {
         public Long spellId;
         public String code;
         public String imageUrl;
+        public String assetKey;
         public String name;
         public String spellType;
         public int power;
@@ -145,6 +153,7 @@ public class BattleState {
         public String effect;
         public int manaCost;
         public String imageUrl;
+        public String assetKey;
     }
 
     public static class BattleEvent {
@@ -186,6 +195,7 @@ public class BattleState {
         public boolean defendRolled;
         public int attackDie1;
         public int attackDie2;
+        public int attackBonus;
         public int attackTotal;
         public int defendDie1;
         public int defendDie2;

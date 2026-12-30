@@ -17,6 +17,10 @@
             <button type="submit">Войти</button>
         </form>
         <p class="muted"><a th:href="@{/forgot-password}">Забыли пароль?</a></p>
+        <p class="muted" th:if="${apkAvailable}">
+            Можно играть в приложении с тем же логином и паролем.
+            <a th:href="@{${apkDownloadPath}}">Скачать APK для Android</a>
+        </p>
     </section>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>

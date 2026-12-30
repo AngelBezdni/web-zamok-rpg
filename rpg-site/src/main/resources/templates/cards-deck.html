@@ -10,6 +10,7 @@
             <p class="lead">На стол кладут 5 героев. С собой можно взять до 10 заклинаний.</p>
         </div>
         <div th:replace="~{fragments/world-nav :: nav('deck')}"></div>
+        <div th:replace="~{fragments/race-hint :: hint}"></div>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
     </header>
@@ -26,7 +27,9 @@
         spellDeckIds: [[${spellDeck.![playerSpellId]}]]
     };
 </script>
+<script th:inline="javascript">window.raceHint = [[${raceHint}]];</script>
 <script th:src="@{/js/world.js}"></script>
+<script th:src="@{/js/race-hint.js}"></script>
 <script th:src="@{/js/deck-builder.js}"></script>
 </body>
 </html>

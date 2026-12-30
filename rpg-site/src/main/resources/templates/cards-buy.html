@@ -7,7 +7,8 @@
     <header class="world-bar">
         <p class="eyebrow">Карточная игра</p>
         <h1>Этот жестокий мир</h1>
-        <p class="lead">Доступ открывается один раз. После оплаты больше никогда не платите за вход в эту игру.</p>
+        <p class="lead">Доступ открывается один раз. После оплаты больше никогда не платите за вход в эту игру. В приложение входят тем же логином и паролем, что на сайте.</p>
+        <p th:if="${apkAvailable}"><a class="button" th:href="@{${apkDownloadPath}}">Скачать приложение для Android</a></p>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
     </header>
     <section class="world-fill">

@@ -7,6 +7,7 @@
     <header class="world-bar">
         <h1>Этот жестокий мир</h1>
         <p class="lead">Выберите стартовую расу и получите 8 карт этой расы. Дальше после побед могут выпадать персонажи любых рас.</p>
+        <p th:if="${apkAvailable}"><a class="button" th:href="@{${apkDownloadPath}}">Скачать приложение для Android</a></p>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
     </header>
     <section class="world-fill">

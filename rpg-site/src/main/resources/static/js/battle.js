@@ -120,7 +120,7 @@ function defendActionSkill(kind) {
             skillType: 'GUARD',
             manaCost: 5,
             imageUrl: defendArtUrl('defend-protect.png'),
-            effect: 'Встаёт перед выбранным союзником на текущий обмен ударами. Если удар проходит, защитник принимает его вместо цели. После броска и разрешения боя карты снова встают в ряд. Длительность: 1 обмен. Стоимость: 5 манны.'
+            effect: 'Принять удар · 5 манны'
         };
     }
     if (kind === 'BUFF') {
@@ -130,7 +130,7 @@ function defendActionSkill(kind) {
             skillType: 'BUFF',
             manaCost: 3,
             imageUrl: defendArtUrl('defend-buff.png'),
-            effect: 'Усиливает защиту выбранного союзника: к броску защиты добавляется 2. Действует только на текущий обмен ударами. Стоимость: 3 манны.'
+            effect: 'Защита +2 · 3 манны'
         };
     }
     return {
@@ -139,7 +139,7 @@ function defendActionSkill(kind) {
         skillType: 'HEAL',
         manaCost: 0,
         imageUrl: defendArtUrl('defend-heal.png'),
-        effect: 'Лечит выбранного союзника навыком лечения этой карты. Стойкость восстанавливается сразу, ходами лечение не держится.'
+        effect: 'Лечение · навык карты'
     };
 }
 
@@ -185,6 +185,31 @@ function renderLogins() {
     if (line) line.textContent = mine + ' против ' + foe;
     if (myLogin) myLogin.textContent = mine;
     if (enemyLogin) enemyLogin.textContent = foe;
+}
+
+function vitalBars(hp, maxHp, mana, maxMana, armor, damage, maxArmor) {
+    const hpMax = Math.max(1, Number(maxHp) || 1);
+    const manaMax = Math.max(1, Number(maxMana) || 1);
+    const hpPct = Math.max(0, Math.min(100, Math.round((Number(hp) || 0) * 100 / hpMax)));
+    const manaPct = Math.max(0, Math.min(100, Math.round((Number(mana) || 0) * 100 / manaMax)));
+    const armorNow = Math.max(0, Number(armor) || 0);
+    const armorMax = Math.max(armorNow, Number(maxArmor) || 0);
+    const armorPct = armorMax > 0 ? Math.max(0, Math.min(100, Math.round(armorNow * 100 / armorMax))) : 0;
+    const armorLabel = armorMax > 0 ? ('Броня ' + armorNow + '/' + armorMax) : '';
+    return '<span class="vital-bars">'
+        + '<span class="vital-bar vital-hp"><i style="width:' + hpPct + '%"></i><b>HP ' + escapeHtml((hp || 0) + '/' + hpMax) + '</b></span>'
+        + '<span class="vital-bar vital-mana"><i style="width:' + manaPct + '%"></i><b>Мана ' + escapeHtml((mana || 0) + '/' + manaMax) + '</b></span>'
+        + (armorMax > 0 ? '<span class="vital-bar vital-armor"><i style="width:' + armorPct + '%"></i><b>' + escapeHtml(armorLabel) + '</b></span>' : '')
+        + (damage ? '<span class="vital-damage-line">⚔ ' + escapeHtml(damage) + '</span>' : '')
+        + '</span>';
+}
+
+function holdsMind(card) {
+    return !!card && (Number(card.endurance) || 0) > 0;
+}
+
+function mindAction(kind) {
+    return kind === 'CURSE' || kind === 'WEAKEN' || kind === 'DOT' || kind === 'STUN';
 }
 
 function raceBadge(card) {
@@ -256,12 +281,14 @@ function fighterButton(card, side, slot) {
     const image = artUrl
         ? '<img src="' + escapeHtml(artUrl) + '" alt="' + escapeHtml(card.name) + '">'
         : '';
+    button.dataset.hp = String(card.hp || 0);
+    button.dataset.maxHp = String(card.maxHp || 0);
     button.innerHTML = '<span class="card-flip"><span class="card-front"><span class="card-face-art">' + image
         + '<span class="card-badge card-level">' + escapeHtml((card.stars || 1) + '★') + '</span>'
         + raceBadge(card)
-        + '<span class="card-badge card-vitals"><span>HP ' + escapeHtml(card.hp + '/' + card.maxHp)
-        + '</span><span>Мана ' + escapeHtml((card.mana || 0) + '/' + (card.maxMana || 10)) + '</span></span></span>'
+        + '</span>'
         + '<span class="card-face-caption"><strong class="card-face-name">' + escapeHtml(card.name) + '</strong>'
+        + vitalBars(card.hp, card.maxHp, card.mana || 0, card.maxMana || 10, card.endurance || 0, (card.attackMin || 0) + '–' + (card.attackMax || 0), card.maxEndurance || card.endurance || 0)
         + (card.guardingCardId ? '<span class="guard-mark">Защита</span>' : '')
         + curseMarks(card) + '</span></span>'
         + '<span class="card-back" aria-hidden="true"><span class="card-back-mark">Пала</span></span></span>';
@@ -331,31 +358,83 @@ function fitBattleCards() {
     placeGuards();
 }
 
+const guardEntrance = new Map();
+
+function layoutRect(node) {
+    let left = 0;
+    let top = 0;
+    let el = node;
+    while (el) {
+        left += el.offsetLeft;
+        top += el.offsetTop;
+        el = el.offsetParent;
+    }
+    return { left, top, width: node.offsetWidth, height: node.offsetHeight };
+}
+
+function guardTransform(guard, target) {
+    const from = layoutRect(guard);
+    const to = layoutRect(target);
+    const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    const step = Math.max(16, Math.round(to.height * 0.34));
+    const dy = (to.top + to.height / 2) - (from.top + from.height / 2)
+        + (guard.classList.contains('ally') ? -step : step);
+    return 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) scale(1.03)';
+}
+
 function placeGuards() {
     const guards = [...document.querySelectorAll('.fighter.guarding')];
-    guards.forEach(guard => {
-        guard.style.transform = '';
-        guard.style.zIndex = '';
+    document.querySelectorAll('.fighter.guarded').forEach(node => {
+        node.style.zIndex = '';
     });
+    document.querySelectorAll('.fighter').forEach(node => {
+        if (node.classList.contains('guarding')) return;
+        if (!node.style.transform && !guardEntrance.has(node.dataset.cardId)) return;
+        node.style.transition = 'none';
+        node.style.transform = '';
+        node.style.zIndex = '';
+        node.dataset.guardHeld = '';
+        guardEntrance.delete(node.dataset.cardId);
+    });
+    if (!guards.length) guardEntrance.clear();
     document.querySelectorAll('.battle-row.guard-stack').forEach(row => row.classList.remove('guard-stack'));
-    for (let pass = 0; pass < 3; pass++) {
-        guards.forEach(guard => {
-            const guardedId = guard.dataset.guarding;
-            const target = guardedId ? document.querySelector('.fighter[data-card-id="' + guardedId + '"]') : null;
-            if (!target || target === guard) return;
-            guard.style.transform = '';
-            const from = guard.getBoundingClientRect();
-            const to = target.getBoundingClientRect();
-            const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
-            const step = Math.max(16, Math.round(to.height * 0.34));
-            const dy = (to.top + to.height / 2) - (from.top + from.height / 2)
-                + (guard.classList.contains('ally') ? -step : step);
-            guard.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) scale(1.03)';
-            guard.style.zIndex = '18';
-            const row = guard.closest('.battle-row');
-            if (row) row.classList.add('guard-stack');
-        });
-    }
+    guards.forEach(guard => {
+        const guardedId = guard.dataset.guarding;
+        const target = guardedId ? document.querySelector('.fighter[data-card-id="' + guardedId + '"]') : null;
+        if (!target || target === guard) return;
+        const transform = guardTransform(guard, target);
+        const cardId = guard.dataset.cardId;
+        const phase = guardEntrance.get(cardId);
+        const held = guard.dataset.guardHeld === '1';
+        guard.style.zIndex = '18';
+        target.style.zIndex = '4';
+        const row = guard.closest('.battle-row');
+        if (row) row.classList.add('guard-stack');
+        if (guard.style.transform === transform) {
+            guard.dataset.guardHeld = '1';
+            if (phase !== 'moving') guardEntrance.set(cardId, 'placed');
+            return;
+        }
+        const animate = !prefersReducedMotion() && (!phase || (phase === 'moving' && held));
+        guard.style.transition = animate ? '' : 'none';
+        guard.style.transform = transform;
+        guard.dataset.guardHeld = '1';
+        if (animate) {
+            guardEntrance.set(cardId, 'moving');
+            clearTimeout(guardEntranceTimer(cardId));
+            guardEntranceTimers.set(cardId, setTimeout(() => {
+                if (guardEntrance.get(cardId) === 'moving') guardEntrance.set(cardId, 'placed');
+            }, 520));
+        } else {
+            guardEntrance.set(cardId, 'placed');
+        }
+    });
+}
+
+const guardEntranceTimers = new Map();
+
+function guardEntranceTimer(cardId) {
+    return guardEntranceTimers.get(cardId);
 }
 
 function canProtectCard(card) {
@@ -428,7 +507,7 @@ function renderSkillWidget() {
     const skills = (card.skills || []).map(skill => {
         const hero = (skill.slot || 0) >= 6;
         return '<li><strong>' + escapeHtml((hero ? 'Герой. ' : '') + skillTitle(skill.name)) + '</strong>'
-            + '<span>' + escapeHtml(skill.effect || skill.description || '') + '</span></li>';
+            + '<span>' + escapeHtml(skill.effect || skill.brief || '') + '</span></li>';
     }).join('');
     const curses = (card.curses || []).map(curse => {
         const effect = curse.kind === 'DOT'
@@ -491,7 +570,7 @@ function drawMatchupArrows() {
     document.querySelectorAll('.fighter').forEach(node => node.classList.remove('matchup-prey', 'matchup-tough'));
     const focus = focusMatchup();
     if (!focus) {
-        if (hint) hint.textContent = 'Наведите или выберите карту: стрелка показывает, кто бьёт сильнее';
+        if (hint) hint.textContent = 'Наведите или выберите карту: стрелка показывает, кто получает +2 к броску';
         return;
     }
     const tableRect = table.getBoundingClientRect();
@@ -516,8 +595,8 @@ function drawMatchupArrows() {
     });
     if (hint) {
         hint.textContent = drawn
-            ? 'Зелёная стрелка: эта карта бьёт сильнее. Красная: соперник бьёт сильнее.'
-            : focus.card.name + ' бьёт эти расы обычным уроном';
+            ? 'Зелёная стрелка: эта карта получает +2 к броску. Красная: соперник получает +2.'
+            : focus.card.name + ' бросает против этих рас без бонуса';
     }
 }
 
@@ -541,7 +620,7 @@ function tableCards(side) {
 
 function boardKey() {
     const pack = side => tableCards(side).map(card =>
-        [card.playerCardId, card.hp, card.mana, card.row || '', card.guardingCardId || '', (card.curses || []).map(curse => curse.turnsLeft).join('.')].join(':')
+        [card.playerCardId, card.hp, card.mana, card.endurance || 0, card.row || '', card.guardingCardId || '', (card.curses || []).map(curse => curse.turnsLeft).join('.')].join(':')
     ).join('|');
     return pack(state.me) + '/' + pack(state.enemy);
 }
@@ -628,7 +707,12 @@ function renderDice() {
     const attackTotal = document.getElementById('attackTotal');
     const defendTotal = document.getElementById('defendTotal');
     const result = document.getElementById('diceResult');
-    if (attackTotal) attackTotal.textContent = attackRolled ? String(clash.attackTotal || (clash.attackDie1 + clash.attackDie2)) : '';
+    if (attackTotal) {
+        const bonus = clash && clash.attackBonus ? clash.attackBonus : 0;
+        attackTotal.textContent = attackRolled
+            ? String((clash.attackDie1 || 0) + (clash.attackDie2 || 0) + bonus) + (bonus ? ' +' + bonus + ' раса' : '')
+            : '';
+    }
     if (defendTotal) defendTotal.textContent = defendRolled ? String((clash.defendDie1 || 0) + (clash.defendDie2 || 0)) : '';
     if (result) result.textContent = clash && clash.summary ? clash.summary : '';
     if (button) {
@@ -723,7 +807,12 @@ async function playDiceRoll(clash, previousKey) {
     const attackTotal = document.getElementById('attackTotal');
     const defendTotal = document.getElementById('defendTotal');
     const result = document.getElementById('diceResult');
-    if (attackTotal) attackTotal.textContent = clash.attackRolled ? String(clash.attackDie1 + clash.attackDie2) : '';
+    if (attackTotal) {
+        const bonus = clash.attackBonus || 0;
+        attackTotal.textContent = clash.attackRolled
+            ? String(clash.attackDie1 + clash.attackDie2 + bonus) + (bonus ? ' +' + bonus + ' раса' : '')
+            : '';
+    }
     if (defendTotal) defendTotal.textContent = clash.defendRolled ? String(clash.defendDie1 + clash.defendDie2) : '';
     if (result) result.textContent = clash.summary || '';
     const settled = clash.attackRolled && clash.defendRolled;
@@ -991,41 +1080,6 @@ function renderHint() {
             hint.textContent = ((actor && actor.name) || 'Карта')
                 + ': выберите лечение, усиление или защиту, если этот навык открыт.';
         }
-        if (defendActor != null && defendSpell == null) {
-            const card = tableCards(state.me)[defendActor];
-            defendSkills(card).forEach(skill => {
-                const shown = Object.assign({}, skill, {
-                    imageUrl: skill.imageUrl || defendArtUrl('defend-heal.png'),
-                    effect: (skill.effect || ('Лечит выбранного союзника: восстанавливает ' + (skill.power || 0)
-                        + ' стойкости. Стоимость: ' + (skill.manaCost || 0) + ' манны.'))
-                        + ' Срабатывает сразу и ходами не держится.'
-                });
-                skills.appendChild(defendSkillButton(shown, defendMode === 'HEAL' && defendSkill === skill.slot, card, () => {
-                    defendMode = 'HEAL';
-                    defendSkill = skill.slot;
-                    renderHint();
-                }));
-                if (hoveredSlot === skill.slot) hoverSkill = shown;
-            });
-            if (canBuffCard(card)) {
-                const buff = defendActionSkill('BUFF');
-                skills.appendChild(defendSkillButton(buff, defendMode === 'BUFF', card, () => {
-                    defendMode = 'BUFF';
-                    defendSkill = null;
-                    renderHint();
-                }));
-                if (hoveredDefendKey === 'BUFF') hoverSkill = buff;
-            }
-            if (canProtectCard(card)) {
-                const protect = defendActionSkill('PROTECT');
-                skills.appendChild(defendSkillButton(protect, defendMode === 'PROTECT', card, () => {
-                    defendMode = 'PROTECT';
-                    defendSkill = null;
-                    renderHint();
-                }));
-                if (hoveredDefendKey === 'PROTECT') hoverSkill = protect;
-            }
-        }
         return;
     }
     if (formationMode) {
@@ -1047,49 +1101,7 @@ function renderHint() {
     }
     const card = tableCards(state.me)[actorSlot];
     if (!card || card.hp <= 0) return;
-    (card.skills || []).forEach(skill => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const cost = skill.manaCost || 0;
-        const enough = (card.mana || 0) >= cost;
-        if (skill.imageUrl) {
-            btn.className = 'skill-mini' + (skillSlot === skill.slot ? ' selected' : '');
-            btn.innerHTML = '<img src="' + escapeHtml(skill.imageUrl) + '" alt="">'
-                + '<span class="mini-mana">' + escapeHtml(String(cost)) + '</span>'
-                + '<span class="mini-name">' + escapeHtml(skillTitle(skill.name)) + '</span>';
-        } else {
-            btn.className = 'secondary';
-            btn.textContent = skill.name + ' · ' + cost + ' манны · ' + (skill.effect || skill.skillType);
-        }
-        btn.disabled = !enough || animating;
-        btn.addEventListener('mouseenter', () => {
-            hoverSkill = skill;
-            hoverSpell = null;
-            renderSkillWidget();
-        });
-        btn.addEventListener('mouseleave', () => {
-            if (hoverSkill === skill) hoverSkill = null;
-            renderSkillWidget();
-        });
-        btn.addEventListener('click', () => {
-            if (animating) return;
-            if (!enough) {
-                hint.textContent = 'Не хватает манны для этого навыка.';
-                return;
-            }
-            action = skill.skillType;
-            skillSlot = skill.slot;
-            hint.textContent = skill.skillType === 'HEAL'
-                ? 'Кликните союзника, которого лечите.'
-                : skill.skillType === 'CURSE'
-                    ? 'Кликните врага и повесьте проклятие на ' + skill.durationTurns + ' ход.'
-                    : 'Кликните врага, которого бьёте.';
-            renderHint();
-        });
-        if (hoveredSlot === skill.slot) hoverSkill = skill;
-        skills.appendChild(btn);
-    });
-    if (!action) hint.textContent = 'Выберите навык: удар, лечение или проклятие.';
+    if (!action) hint.textContent = 'Выберите навык на карте.';
     fitBattleCards();
     requestAnimationFrame(fitBattleCards);
 }
@@ -1110,15 +1122,30 @@ function applyState(next) {
         const previousKey = shownClashKey;
         (async () => {
             try {
+                const setup = fresh.filter(setupEvent);
+                const combat = fresh.filter(event => !setupEvent(event));
+                const clashSettled = !!(next && next.lastClash && next.lastClash.attackRolled && next.lastClash.defendRolled);
+                const holdBoard = clashSettled && (diceChanged || combat.length > 0);
+                const boardSetup = setup.filter(event => event.kind !== 'MANA' && event.kind !== 'SKIP');
+                if (!holdBoard && setup.length) {
+                    paintState(next);
+                    if (boardSetup.length) {
+                        const stage = document.getElementById('diceStage');
+                        if (stage) stage.hidden = true;
+                        placeGuards();
+                        await wait(prefersReducedMotion() ? 80 : 520);
+                    }
+                    await playEventQueue(setup);
+                }
                 if (diceChanged) {
                     stopDiceTumble();
                     await playDiceRoll(next.lastClash, previousKey);
                     shownClashKey = nextKey;
                 }
-                if (fresh.length) {
+                if (combat.length) {
                     const stage = document.getElementById('diceStage');
                     if (stage) stage.hidden = true;
-                    await playEventQueue(fresh);
+                    await playEventQueue(combat);
                 }
             } finally {
                 animating = false;
@@ -1156,6 +1183,8 @@ function paintState(next) {
         defendActor = null;
         defendSkill = null;
         defendSpell = null;
+        const overlay = document.getElementById('skillOverlay');
+        if (overlay) overlay.hidden = true;
     }
     renderBoards(before);
     renderSpells();
@@ -1264,6 +1293,10 @@ function onFighterClick(button) {
         if (!spell) return;
         if (spell.spellType === 'HEAL' && side !== 'ALLY') return;
         if (spell.spellType !== 'HEAL' && side !== 'ENEMY') return;
+        if (mindAction(spell.spellType) && holdsMind(tableCards(state.enemy)[slot])) {
+            document.getElementById('hint').textContent = 'Броня держит разум. Сначала снимите броню.';
+            return;
+        }
         post('/cards/battle/' + battleId + '/spell', {
             handIndex: spellIndex,
             targetSide: side,
@@ -1283,6 +1316,7 @@ function onFighterClick(button) {
         spellIndex = null;
         document.querySelectorAll('.fighter').forEach(item => item.classList.remove('selected'));
         button.classList.add('selected');
+        openSkillOverlay(tableCards(state.me)[slot], 'DECLARE');
         renderHint();
         fitBattleCards();
         requestAnimationFrame(() => {
@@ -1295,6 +1329,10 @@ function onFighterClick(button) {
     if (actorSlot == null || action == null) return;
     if (action === 'HEAL' && side !== 'ALLY') return;
     if (action !== 'HEAL' && side !== 'ENEMY') return;
+    if (mindAction(action) && holdsMind(tableCards(state.enemy)[slot])) {
+        document.getElementById('hint').textContent = 'Броня держит разум. Сначала снимите броню.';
+        return;
+    }
     post('/cards/battle/' + battleId + '/play', {
         actorSlot,
         action,
@@ -1388,6 +1426,7 @@ function onDefendClick(side, slot) {
         defendSpell = null;
         renderHint();
         restoreSelection();
+        openSkillOverlay(tableCards(state.me)[slot], 'DEFEND');
         return;
     }
     if (defendMode === 'PROTECT' && slot === defendActor) {
@@ -1481,6 +1520,11 @@ function startClock() {
     }, 250);
 }
 
+function setupEvent(event) {
+    return !!(event && (event.kind === 'GUARD' || event.kind === 'BUFF' || event.kind === 'HEAL'
+        || event.kind === 'SPELL_HEAL' || event.kind === 'MANA' || event.kind === 'SKIP'));
+}
+
 function freshEvents(next) {
     const list = (next && next.events) || [];
     return list.filter(event => event && event.seq > lastEventSeq);
@@ -1565,13 +1609,15 @@ function playImpact(event) {
 
 function paintLiveHp(node, amount) {
     if (!node || !amount) return;
-    const maxHp = Number((node.getAttribute('aria-label') || '').split('/')[1]) || 0;
+    const maxHp = Number(node.dataset.maxHp || 0) || Number((node.getAttribute('aria-label') || '').split('/')[1]) || 0;
     const hp = Math.max(0, Number(node.dataset.hp || 0) - amount);
     node.dataset.hp = String(hp);
-    const vitals = node.querySelector('.card-vitals span');
-    if (vitals) {
-        const currentMax = (vitals.textContent || '').split('/')[1] || String(maxHp || '');
-        vitals.textContent = 'HP ' + hp + '/' + currentMax;
+    const bar = node.querySelector('.vital-bar.vital-hp');
+    if (bar) {
+        const fill = bar.querySelector('i');
+        const label = bar.querySelector('b');
+        if (fill) fill.style.width = Math.max(0, Math.min(100, Math.round(hp * 100 / Math.max(1, maxHp)))) + '%';
+        if (label) label.textContent = 'HP ' + hp + '/' + maxHp;
     }
     const heroHp = node.classList.contains('ally')
         ? document.querySelector('#myHero .hp')
@@ -1634,7 +1680,7 @@ async function playOneEvent(event) {
     const actor = fighterById(event.actorCardId);
     const leapKinds = {
         ATTACK: 1, CRIT: 1, MISS: 1, CURSE: 1,
-        SPELL_ATTACK: 1, SPELL_CURSE: 1, GUARD: 1, BUFF: 1
+        SPELL_ATTACK: 1, SPELL_CURSE: 1
     };
     if (!prefersReducedMotion() && leapKinds[event.kind] && actorNode && targetNode) {
         const moved = await leapSprite(actorNode, targetNode, actor, event.pose || 'attack', event.miss || event.kind === 'MISS');
@@ -1681,6 +1727,100 @@ document.getElementById('myHero')?.addEventListener('click', () => {
     const slot = tableCards(state.me).findIndex(card => card && state.myHero && card.playerCardId === state.myHero.playerCardId);
     if (slot >= 0) onDefendClick('ALLY', slot);
 });
+function skillCaption(skill) {
+    return skill.effect || skill.brief || skill.description || '';
+}
+
+function closeSkillOverlay() {
+    const overlay = document.getElementById('skillOverlay');
+    if (overlay) overlay.hidden = true;
+}
+
+function openSkillOverlay(card, mode) {
+    const overlay = document.getElementById('skillOverlay');
+    const box = document.getElementById('skillOverlayCards');
+    const title = document.getElementById('skillOverlayTitle');
+    if (!overlay || !box || !card) return;
+    box.innerHTML = '';
+    title.textContent = (card.name || 'Карта') + (mode === 'DEFEND' ? ': защита' : ': навыки');
+    const addSkill = (skill, selected, onPick) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const cost = skill.manaCost || 0;
+        const enough = (card.mana || 0) >= cost;
+        btn.className = 'skill-mini' + (selected ? ' selected' : '');
+        btn.innerHTML = (skill.imageUrl ? '<img src="' + escapeHtml(skill.imageUrl) + '" alt="">' : '')
+            + '<span class="mini-mana">' + escapeHtml(String(cost)) + '</span>'
+            + '<span class="mini-name">' + escapeHtml(skillTitle(skill.name)) + '</span>'
+            + '<span class="mini-brief">' + escapeHtml(skillCaption(skill)) + '</span>';
+        btn.disabled = !enough || animating;
+        btn.addEventListener('click', () => {
+            if (!enough) {
+                document.getElementById('hint').textContent = 'Не хватает манны для этого навыка.';
+                return;
+            }
+            onPick();
+        });
+        box.appendChild(btn);
+    };
+    if (mode === 'DEFEND') {
+        defendSkills(card).forEach(skill => {
+            addSkill(Object.assign({}, skill, { imageUrl: skill.imageUrl || defendArtUrl('defend-heal.png') }), false, () => {
+                defendMode = 'HEAL';
+                defendSkill = skill.slot;
+                closeSkillOverlay();
+                renderHint();
+            });
+        });
+        if (canBuffCard(card)) {
+            addSkill(defendActionSkill('BUFF'), false, () => {
+                defendMode = 'BUFF';
+                defendSkill = null;
+                closeSkillOverlay();
+                renderHint();
+            });
+        }
+        if (canProtectCard(card)) {
+            addSkill(defendActionSkill('PROTECT'), false, () => {
+                defendMode = 'PROTECT';
+                defendSkill = null;
+                closeSkillOverlay();
+                renderHint();
+            });
+        }
+    } else {
+        (card.skills || []).forEach(skill => {
+            addSkill(skill, skillSlot === skill.slot, () => {
+                action = skill.skillType;
+                skillSlot = skill.slot;
+                closeSkillOverlay();
+                const hint = document.getElementById('hint');
+                hint.textContent = skill.skillType === 'HEAL'
+                    ? 'Кликните союзника, которого лечите.'
+                    : skill.skillType === 'CURSE'
+                        ? 'Кликните врага без брони. Пока броня на месте, разум закрыт.'
+                        : 'Кликните врага, которого бьёте.';
+            });
+        });
+    }
+    overlay.hidden = false;
+}
+
+document.getElementById('skillOverlayClose')?.addEventListener('click', () => {
+    closeSkillOverlay();
+    actorSlot = null;
+    action = null;
+    skillSlot = null;
+    if (state.phase === 'DEFEND') clearDefendChoice();
+    renderHint();
+    restoreSelection();
+});
+document.getElementById('skillOverlay')?.addEventListener('click', event => {
+    if (event.target && event.target.id === 'skillOverlay') {
+        document.getElementById('skillOverlayClose')?.click();
+    }
+});
+
 shownClashKey = clashKey(state.lastClash);
 applyState(state);
 startClock();

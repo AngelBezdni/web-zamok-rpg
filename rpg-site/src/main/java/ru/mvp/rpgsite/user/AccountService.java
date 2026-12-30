@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import ru.mvp.rpgsite.token.PasswordResetToken;
 import ru.mvp.rpgsite.token.PasswordResetTokenRepository;
 import ru.mvp.rpgsite.token.TelegramBindCode;
 import ru.mvp.rpgsite.token.TelegramBindCodeRepository;
+import ru.mvp.rpgsite.world.AppTokenRevoker;
 
 @Service
 public class AccountService {
@@ -32,6 +34,7 @@ public class AccountService {
     private final TelegramBindCodeRepository bindCodes;
     private final SmtpMailService mailService;
     private final AppProperties properties;
+    private final AppTokenRevoker appTokens;
 
     public AccountService(
             UserAccountRepository users,
@@ -41,7 +44,8 @@ public class AccountService {
             PasswordResetTokenRepository resetTokens,
             TelegramBindCodeRepository bindCodes,
             SmtpMailService mailService,
-            AppProperties properties
+            AppProperties properties,
+            @Lazy AppTokenRevoker appTokens
     ) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -51,6 +55,7 @@ public class AccountService {
         this.bindCodes = bindCodes;
         this.mailService = mailService;
         this.properties = properties;
+        this.appTokens = appTokens;
     }
 
     public PendingRegistration startRegistration(
@@ -229,6 +234,7 @@ public class AccountService {
         passwordPolicy.validate(account.getUsername(), password);
         account.setPasswordHash(passwordEncoder.encode(password));
         token.setUsedAt(Instant.now());
+        appTokens.revokeAll(account.getId());
     }
 
     @Transactional
@@ -242,6 +248,7 @@ public class AccountService {
         }
         passwordPolicy.validate(account.getUsername(), newPassword);
         account.setPasswordHash(passwordEncoder.encode(newPassword));
+        appTokens.revokeAll(account.getId());
     }
 
     @Transactional

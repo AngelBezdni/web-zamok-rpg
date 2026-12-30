@@ -25,12 +25,17 @@ public class CardRaceMatchup {
     @Column(nullable = false, precision = 4, scale = 2)
     private BigDecimal multiplier;
 
+    @Column(name = "dice_bonus", nullable = false)
+    private int diceBonus;
+
     public String getAttackerCode() { return attackerCode; }
     public void setAttackerCode(String attackerCode) { this.attackerCode = attackerCode; }
     public String getDefenderCode() { return defenderCode; }
     public void setDefenderCode(String defenderCode) { this.defenderCode = defenderCode; }
     public BigDecimal getMultiplier() { return multiplier; }
     public void setMultiplier(BigDecimal multiplier) { this.multiplier = multiplier; }
+    public int getDiceBonus() { return diceBonus; }
+    public void setDiceBonus(int diceBonus) { this.diceBonus = diceBonus; }
 
     public static class Key implements Serializable {
         private String attackerCode;

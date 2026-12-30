@@ -13,6 +13,7 @@
                 · очки героя <strong th:text="${hero.skillPoints}">1</strong></p>
         </div>
         <div th:replace="~{fragments/world-nav :: nav('collection')}"></div>
+        <div th:replace="~{fragments/race-hint :: hint}"></div>
         <div class="alert error" th:if="${error}" th:text="${error}"></div>
         <div class="alert ok" th:if="${message}" th:text="${message}"></div>
         <p class="alert ok" th:if="${pendingDropId != null}">
@@ -80,7 +81,9 @@
         </div>
     </section>
 </main>
+<script th:inline="javascript">window.raceHint = [[${raceHint}]];</script>
 <script th:src="@{/js/world.js}"></script>
+<script th:src="@{/js/race-hint.js}"></script>
 <script>
     document.getElementById('openPendingDrop')?.addEventListener('click', event => {
         const id = event.currentTarget.dataset.battle;

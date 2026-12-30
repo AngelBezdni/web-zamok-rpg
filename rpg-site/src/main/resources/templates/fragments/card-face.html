@@ -8,13 +8,15 @@
         <span class="card-badge card-race" th:if="${card.raceCode != null}" th:title="${card.raceName}">
             <img th:src="@{'/img/races/' + ${#strings.toLowerCase(card.raceCode)} + '.svg'}" th:alt="${card.raceName}">
         </span>
-        <span class="card-badge card-vitals">
-            <span th:text="'HP ' + ${card.durability}">HP</span>
-            <span th:text="'Мана ' + ${card.startMana}">Мана</span>
-        </span>
     </span>
     <span class="card-face-caption">
         <strong class="card-face-name" th:text="${card.name}">Имя</strong>
+        <span class="vital-bars">
+            <span class="vital-bar vital-hp"><i style="width:100%"></i><b th:text="'HP ' + ${card.durability}">HP</b></span>
+            <span class="vital-bar vital-mana"><i style="width:100%"></i><b th:text="'Мана ' + ${card.startMana}">Мана</b></span>
+            <span class="vital-bar vital-armor" th:if="${card.endurance > 0}"><i style="width:100%"></i><b th:text="'Броня ' + ${card.endurance}">Броня</b></span>
+            <span class="vital-damage-line" th:text="'⚔ ' + ${card.attackMin} + '–' + ${card.attackMax}">Урон</span>
+        </span>
         <span class="card-face-skills">
             <span class="eyebrow" th:text="${card.raceName} + ' · ' + ${card.className} + ' · ' + ${card.rarityLabel} + (${card.mainHero} ? ' · герой' : '')">Раса</span>
             <span th:each="skill : ${card.skills}" th:class="${skill.open} ? 'skill-open' : 'skill-locked'">

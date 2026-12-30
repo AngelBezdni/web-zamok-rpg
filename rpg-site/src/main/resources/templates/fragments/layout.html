@@ -49,6 +49,7 @@
             <a th:href="@{/complaints}">Жалобы</a>
         </div>
         <div class="footer-nav">
+            <a th:if="${apkAvailable}" th:href="@{${apkDownloadPath}}">Скачать APK для Android</a>
             <a th:href="@{/privacy}">Политика конфиденциальности</a>
             <a th:href="@{/terms}">Пользовательское соглашение</a>
             <a th:href="@{/offer}">Публичная оферта</a>

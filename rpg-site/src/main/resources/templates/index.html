@@ -49,7 +49,10 @@
     </section>
     <section class="card">
         <h2>Этот жестокий мир</h2>
-        <p class="muted">Карточная игра с рейтингом. Один раз покупаете доступ и больше за вход не платите.</p>
+        <p class="muted">Карточная игра с рейтингом. Один раз покупаете доступ и больше за вход не платите. В приложение входят тем же логином и паролем, что на сайте.</p>
+        <p class="hero-actions" th:if="${apkAvailable}">
+            <a class="button" th:href="@{${apkDownloadPath}}">Скачать приложение для Android</a>
+        </p>
         <div class="grid">
             <article class="panel plan" th:each="product : ${cardGames}">
                 <h3 th:text="${product.title}">Этот жестокий мир</h3>

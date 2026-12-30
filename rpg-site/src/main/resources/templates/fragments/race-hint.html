@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="hint">
+    <button type="button" class="race-hint-btn" id="raceHintBtn" title="Круг рас">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="10" r="6" fill="#f0cc84"></circle>
+            <circle cx="50" cy="40" r="6" fill="#f0cc84"></circle>
+            <circle cx="14" cy="40" r="6" fill="#f0cc84"></circle>
+            <path d="M36 14 L46 34" stroke="#f0cc84" stroke-width="2" fill="none"></path>
+            <path d="M46 44 L20 44" stroke="#f0cc84" stroke-width="2" fill="none"></path>
+            <path d="M16 34 L28 16" stroke="#f0cc84" stroke-width="2" fill="none"></path>
+        </svg>
+        <span>Расы</span>
+    </button>
+    <div class="race-hint-overlay" id="raceHintOverlay" hidden>
+        <div class="race-hint-panel">
+            <button type="button" class="secondary race-hint-close" id="raceHintClose">Закрыть</button>
+            <h2>Круг рас</h2>
+            <div class="race-hint-cycles" id="raceHintCycles"></div>
+            <p class="race-hint-text" id="raceHintText"></p>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

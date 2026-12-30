@@ -173,8 +173,8 @@ public class CardGameService {
                 view.strength(),
                 view.intellect(),
                 view.damage(),
-                matchupRaces(card.getRaceCode(), 1.25),
-                matchupRaces(card.getRaceCode(), 0.80)
+                advantageRaces(card.getRaceCode()),
+                threatenedBy(card.getRaceCode())
         );
     }
 
@@ -588,15 +588,22 @@ public class CardGameService {
         int startMana = Math.min(CardRules.MAX_MANA, CardRules.START_MANA + cardClass.mana());
         int accuracy = CardRules.accuracy(intellect, cardClass.accuracy(), cardClass.speed());
         boolean mainHero = isMainHero(playerCard);
-        List<String> preyRaces = matchupRaces(card.getRaceCode(), 1.25);
-        List<String> toughRaces = matchupRaces(card.getRaceCode(), 0.80);
+        List<String> preyRaces = advantageRaces(card.getRaceCode());
+        List<String> toughRaces = threatenedBy(card.getRaceCode());
         List<SkillLine> heroSkillLines = mainHero
                 ? heroSkills(playerCard, card.getRaceCode(), card.getCode(), strength, intellect, damage, preyRaces, toughRaces)
                 : List.of();
         List<SkillLine> skillLines = new ArrayList<>();
+        int attackPower = 0;
         for (CardSkill skill : skills.findByCatalogIdOrderBySlotAsc(card.getId())) {
             boolean open = skill.getSlot() <= CardRules.openSkills(stars);
             int power = open ? CardRules.skillPower(skill.getPower(), stars) : skill.getPower();
+            String previewKind = skill.getEffectKind() == null || skill.getEffectKind().isBlank()
+                    ? CardRules.effectKind(skill.getSkillType(), skill.getSlot())
+                    : skill.getEffectKind();
+            if ("ATTACK".equals(previewKind) && attackPower == 0) {
+                attackPower = power;
+            }
             String effectKind = skill.getEffectKind() == null || skill.getEffectKind().isBlank()
                     ? CardRules.effectKind(skill.getSkillType(), skill.getSlot())
                     : skill.getEffectKind();
@@ -637,6 +644,7 @@ public class CardGameService {
             ));
         }
         String imageUrl = images.displayUrl(card.getImageFile());
+        int[] attackRange = CardRules.damageRange(strength, intellect, damage, attackPower, 0, 1.0);
         return new CardView(
                 playerCard.getId(),
                 card.getId(),
@@ -659,6 +667,8 @@ public class CardGameService {
                 100 - accuracy,
                 cardClass.speed(),
                 cardClass.endurance(),
+                attackRange[0],
+                attackRange[1],
                 playerCard.getStars(),
                 playerCard.getCopies(),
                 playerCard.getWins(),
@@ -705,15 +715,62 @@ public class CardGameService {
         ));
     }
 
-    private List<String> matchupRaces(String attacker, double multiplier) {
+    private List<String> advantageRaces(String attacker) {
         List<String> races = new ArrayList<>();
         for (CardRaceMatchup row : matchups.findByAttackerCode(attacker)) {
-            if (row.getMultiplier() != null && Math.abs(row.getMultiplier().doubleValue() - multiplier) < 0.001) {
+            if (row.getDiceBonus() > 0) {
                 races.add(row.getDefenderCode());
             }
         }
         races.sort(Comparator.comparingInt(CardRules::raceOrder));
         return races;
+    }
+
+    private List<String> threatenedBy(String defender) {
+        List<String> races = new ArrayList<>();
+        for (CardRaceMatchup row : matchups.findByDefenderCode(defender)) {
+            if (row.getDiceBonus() > 0) {
+                races.add(row.getAttackerCode());
+            }
+        }
+        races.sort(Comparator.comparingInt(CardRules::raceOrder));
+        return races;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> raceHint() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("diceBonus", CardRules.RACE_DICE_BONUS);
+        body.put("text", CardRules.raceHintText());
+        List<Map<String, String>> racesView = new ArrayList<>();
+        for (CardRace race : races()) {
+            Map<String, String> row = new LinkedHashMap<>();
+            row.put("code", race.getCode());
+            row.put("name", race.getName());
+            racesView.add(row);
+        }
+        racesView.sort(Comparator.comparingInt(row -> CardRules.raceOrder(row.get("code"))));
+        body.put("races", racesView);
+        List<Map<String, String>> advantages = new ArrayList<>();
+        for (CardRaceMatchup match : matchups.findByDiceBonusGreaterThan(0)) {
+            Map<String, String> row = new LinkedHashMap<>();
+            row.put("attacker", match.getAttackerCode());
+            row.put("defender", match.getDefenderCode());
+            row.put("attackerName", CardRules.raceName(match.getAttackerCode()));
+            row.put("defenderName", CardRules.raceName(match.getDefenderCode()));
+            advantages.add(row);
+        }
+        advantages.sort(Comparator
+                .comparingInt((Map<String, String> row) -> CardRules.raceOrder(row.get("attacker")))
+                .thenComparingInt(row -> CardRules.raceOrder(row.get("defender"))));
+        body.put("advantages", advantages);
+        body.put("cycles", List.of(
+                List.of("VAMPIRE", "HUMAN", "WEREWOLF"),
+                List.of("DEMON", "UNDEAD", "ELF"),
+                List.of("ORC", "FAIRY", "GOLEM"),
+                List.of("DRAGON", "KITSUNE", "ANGEL")
+        ));
+        return body;
     }
 
     private boolean isMainHero(PlayerCard playerCard) {
@@ -891,6 +948,8 @@ public class CardGameService {
             int missChance,
             int speed,
             int endurance,
+            int attackMin,
+            int attackMax,
             int stars,
             int copies,
             int wins,

@@ -10,6 +10,7 @@
             <p class="muted" th:text="${card.raceName} + ' · ' + ${card.className} + ' · ' + ${card.rarityLabel} + ' · ' + ${card.stars} + '★' + (${card.mainHero} ? ' · главный герой' : '')">Раса</p>
         </div>
         <div th:replace="~{fragments/world-nav :: nav('collection')}"></div>
+        <div th:replace="~{fragments/race-hint :: hint}"></div>
         <div class="world-tabs" data-tabs="card">
             <button type="button" data-tab="overview" th:classappend="${tab != 'tree'} ? 'active'">Обзор</button>
             <button type="button" data-tab="tree" th:classappend="${tab == 'tree'} ? 'active'">Дерево героя</button>
@@ -27,7 +28,7 @@
                     <p th:text="${card.description}">Описание</p>
                     <p th:text="'Класс ' + ${card.className} + '. Бонусы: ' + ${card.classBonus}"></p>
                     <p th:text="'Сила ' + ${card.strength} + ' · интеллект ' + ${card.intellect} + ' · урон ' + ${card.damage} + ' · стойкость ' + ${card.durability}"></p>
-                    <p th:text="'Скорость ' + ${card.speed} + ' · выносливость ' + ${card.endurance} + ' · мана ' + ${card.startMana}"></p>
+                    <p th:text="'Скорость ' + ${card.speed} + ' · броня ' + ${card.endurance} + ' · урон ' + ${card.attackMin} + '–' + ${card.attackMax} + ' · мана ' + ${card.startMana}"></p>
                     <p th:text="'Меткость ' + ${card.accuracy} + '% · шанс промаха ' + ${card.missChance} + '%'"></p>
                     <p>Копий: <strong th:text="${card.copies}">1</strong> · рейтинг карты: <strong th:text="${card.rating}">0</strong></p>
                 </div>
@@ -36,11 +37,11 @@
                     <li th:each="skill : ${card.skills}" th:class="${skill.open} ? 'skill-open' : 'skill-locked'">
                         <strong th:text="${skill.slot} + '. ' + ${skill.name}"></strong>
                         <span th:if="${!skill.open}" th:text="' · откроется на ' + ${skill.slot} + '★'"></span>
-                        <div th:text="${skill.effect}">Эффект</div>
+                        <div th:text="${skill.brief}">Эффект</div>
                     </li>
                     <li class="skill-open" th:each="skill : ${previewHeroSkills}">
                         <strong th:text="${skill.slot > 0} ? 'Герой. ' + ${skill.name} : ${skill.name}">Герой</strong>
-                        <div th:text="${skill.effect}">Эффект</div>
+                        <div th:text="${skill.brief}">Эффект</div>
                     </li>
                 </ul>
                 <p class="muted small" th:if="${!card.mainHero && !previewHeroSkills.isEmpty()}">Навыки героя действуют только когда этот персонаж главный герой.</p>
@@ -87,6 +88,8 @@
         </div>
     </section>
 </main>
+<script th:inline="javascript">window.raceHint = [[${raceHint}]];</script>
 <script th:src="@{/js/world.js}"></script>
+<script th:src="@{/js/race-hint.js}"></script>
 </body>
 </html>

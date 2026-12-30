@@ -62,12 +62,18 @@ function cardFace(card) {
     const image = card.imageUrl
         ? '<img src="' + escapeHtml(card.imageUrl) + '" alt="' + escapeHtml(card.name) + '">'
         : '';
+    const mana = card.startMana || 3;
     return '<span class="card-face-art">' + image
         + '<span class="card-badge card-level">' + escapeHtml(card.stars + '★') + '</span>'
         + raceBadge(card)
-        + '<span class="card-badge card-vitals"><span>HP ' + escapeHtml(card.durability)
-        + '</span><span>Мана ' + escapeHtml(card.startMana || 3) + '</span></span></span>'
+        + '</span>'
         + '<span class="card-face-caption"><strong class="card-face-name">' + escapeHtml(card.name) + '</strong>'
+        + '<span class="vital-bars">'
+        + '<span class="vital-bar vital-hp"><i style="width:100%"></i><b>HP ' + escapeHtml(card.durability) + '</b></span>'
+        + '<span class="vital-bar vital-mana"><i style="width:100%"></i><b>Мана ' + escapeHtml(mana) + '</b></span>'
+        + ((card.endurance || 0) > 0 ? '<span class="vital-bar vital-armor"><i style="width:100%"></i><b>Броня ' + escapeHtml(card.endurance) + '</b></span>' : '')
+        + '<span class="vital-damage-line">⚔ ' + escapeHtml((card.attackMin || 0) + '–' + (card.attackMax || 0)) + '</span>'
+        + '</span>'
         + '<span class="card-face-skills"><span class="eyebrow">'
         + escapeHtml(card.raceName + ' · ' + (card.className || '') + ' · ' + (card.rarityLabel || card.rarity || ''))
         + '</span></span></span>';

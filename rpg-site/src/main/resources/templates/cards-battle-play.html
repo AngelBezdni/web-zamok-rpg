@@ -93,7 +93,8 @@
                 <h2>Карты соперника</h2>
                 <div class="battle-row" id="enemyBoard"></div>
             </div>
-            <div class="poker-mid" id="matchupHint">Наведите или выберите карту: стрелка показывает, кто бьёт сильнее</div>
+            <div class="poker-mid" id="matchupHint">Наведите или выберите карту: стрелка показывает, кто получает +2 к броску</div>
+            <div th:replace="~{fragments/race-hint :: hint}"></div>
             <div class="dice-stage" id="diceStage" hidden>
                 <div class="dice-side">
                     <span>Атака</span>
@@ -140,9 +141,19 @@
         practice: [[${battle.practice}]],
         phase: [[${phase}]],
         pending: [[${pending}]],
-        lastClash: [[${lastClash}]]
+        lastClash: [[${lastClash}]],
+        raceHint: [[${raceHint}]]
     };
+    window.raceHint = window.battleBoot.raceHint;
 </script>
+<div class="skill-overlay" id="skillOverlay" hidden>
+    <div class="skill-overlay-panel">
+        <button type="button" class="secondary skill-overlay-close" id="skillOverlayClose">Закрыть</button>
+        <h2 id="skillOverlayTitle">Навыки</h2>
+        <div class="skill-overlay-cards" id="skillOverlayCards"></div>
+    </div>
+</div>
+<script th:src="@{/js/race-hint.js}"></script>
 <script th:src="@{/js/battle.js}"></script>
 </body>
 </html>

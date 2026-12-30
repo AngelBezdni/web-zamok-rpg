@@ -120,6 +120,12 @@ body.world main.world-main {
     border-color: transparent;
 }
 
+.world-nav a[href*="/download/"] {
+    background: linear-gradient(180deg, #f0cc84, var(--brass));
+    color: #1a140c;
+    border-color: transparent;
+}
+
 .world-filters label,
 .world-filter {
     margin: 0;
@@ -427,7 +433,7 @@ body.world .game-card:hover { text-decoration: none; }
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 16%;
+    object-position: center top;
     image-rendering: auto;
 }
 
@@ -485,8 +491,10 @@ body.world .game-card:hover { text-decoration: none; }
     font-size: clamp(0.56rem, 0.8vw, 0.7rem);
 }
 
-.card-vitals span:first-child { box-shadow: inset 0 0 0 1px rgba(255, 120, 120, 0.55); }
-.card-vitals span:last-child { box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.6); }
+.card-vitals .vital-hp { box-shadow: inset 0 0 0 1px rgba(255, 120, 120, 0.55); }
+.card-vitals .vital-armor { box-shadow: inset 0 0 0 1px rgba(190, 198, 210, 0.7); }
+.card-vitals .vital-damage { box-shadow: inset 0 0 0 1px rgba(232, 196, 96, 0.75); }
+.card-vitals .vital-mana { box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.6); }
 
 .card-face-caption {
     position: absolute;
@@ -555,7 +563,7 @@ body.world .card-art {
 
 body.world .card-face-art > img {
     object-fit: cover;
-    object-position: center 16%;
+    object-position: center top;
 }
 
 .starter-face .card-race {
@@ -1058,7 +1066,7 @@ body.world .slot-label,
     max-height: none;
     min-height: 0;
     object-fit: cover;
-    object-position: center 16%;
+    object-position: center top;
     image-rendering: auto;
 }
 
@@ -1278,6 +1286,72 @@ body.world .order-skills {
 body.world .order-skills h3 {
     margin: 0;
     font-size: 0.95rem;
+}
+
+.race-hint-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(18, 12, 16, 0.86);
+    color: #f0cc84;
+    border: 1px solid rgba(240, 204, 132, 0.45);
+}
+.race-hint-btn svg { width: 22px; height: 22px; }
+.race-hint-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    background: rgba(6, 4, 10, 0.72);
+}
+.race-hint-overlay[hidden] { display: none !important; }
+.race-hint-panel {
+    width: min(920px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 16px;
+    border-radius: 16px;
+    background: #161018;
+    border: 1px solid #3a2d44;
+    color: #f7efe4;
+}
+.race-hint-cycles {
+    display: grid;
+    justify-items: center;
+}
+.race-polygon { width: min(560px, 100%); height: auto; }
+.race-hint-text { margin-top: 12px; }
+.vital-bars { display: grid; gap: 4px; }
+.vital-bar {
+    position: relative;
+    height: 16px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.12);
+}
+.vital-bar i { display: block; height: 100%; }
+.vital-bar b {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #fff7ea;
+    font-size: 10px;
+    line-height: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px #000;
+}
+.vital-bar.vital-hp i { background: #c44545; }
+.vital-bar.vital-mana i { background: #3d78d8; }
+.vital-bar.vital-armor i { background: #8b9098; }
+.vital-damage-line {
+    color: #f0cc84;
+    font-size: 0.62rem;
+    text-align: center;
 }
 
 @media (max-width: 860px) {

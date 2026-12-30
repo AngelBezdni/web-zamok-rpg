@@ -19,6 +19,7 @@ public final class CardRules {
     public static final int CRIT_MANA = 3;
     public static final int DEFEND_BUFF_MANA = 3;
     public static final int DEFEND_PROTECT_MANA = 5;
+    public static final int RACE_DICE_BONUS = 2;
 
     public record Rarity(String code, String label) {
     }
@@ -362,8 +363,32 @@ public final class CardRules {
         return 100 - accuracy(intellect, classBonus, speed);
     }
 
+    public record Absorb(int armorLost, int hpLost, int armorLeft) {
+    }
+
+    public static Absorb absorb(int damage, int endurance) {
+        int incoming = Math.max(0, damage);
+        int armor = Math.max(0, endurance);
+        int armorLost = Math.min(armor, incoming);
+        return new Absorb(armorLost, incoming - armorLost, armor - armorLost);
+    }
+
     public static int endureHit(int damage, int endurance) {
-        return Math.max(1, damage - Math.max(0, endurance) / 2);
+        return absorb(damage, endurance).hpLost();
+    }
+
+    public static boolean mindEffect(String kind) {
+        if (kind == null || kind.isBlank()) {
+            return false;
+        }
+        return switch (kind) {
+            case "WEAKEN", "DOT", "STUN", "CURSE", "CONFUSE", "MIND", "FEAR", "FRENZY", "CHARM", "SLEEP", "SCATTER" -> true;
+            default -> false;
+        };
+    }
+
+    public static boolean holdsMind(int endurance) {
+        return endurance > 0;
     }
 
     public static int turnManaGain(int speed) {
@@ -464,11 +489,11 @@ public final class CardRules {
     public static String codedEffectNote(String effectKind) {
         return switch (effectKind == null ? "" : effectKind) {
             case "HEAL" -> "Лечит выбранную живую карту. Цель и формула заданы в коде.";
-            case "WEAKEN" -> "Ослабляет удар цели. Механика задана в коде.";
-            case "DOT" -> "Тлен снимает стойкость в начале хода цели. Механика задана в коде.";
+            case "WEAKEN" -> "Ослабляет удар цели, пока броня снята. Механика задана в коде.";
+            case "DOT" -> "Тлен снимает стойкость в начале хода цели, пока броня снята. Механика задана в коде.";
             case "DAMAGE" -> "Заклинание бьёт выбранную карту соперника. Механика задана в коде.";
             case "STUN" -> "Стан требует отдельной правки кода.";
-            default -> "Удар с меткостью, критом и расовым множителем. Формула задана в коде.";
+            default -> "Удар с броском кубиков. Раса даёт +2 к броску, формула задана в коде.";
         };
     }
 
@@ -526,40 +551,7 @@ public final class CardRules {
             List<String> preyRaces,
             List<String> toughRaces
     ) {
-        String kind = effectKind == null || effectKind.isBlank() ? effectKind(skillType, 0) : effectKind;
-        String mana = " Стоимость: " + manaCost + " манны.";
-        if ("HEAL".equals(kind) || "HEAL".equals(skillType)) {
-            return "Лечит выбранного союзника: восстанавливает " + power + " стойкости." + mana;
-        }
-        if ("DOT".equals(kind)) {
-            return "Накладывает тлен на выбранного врага: цель теряет " + power
-                    + " стойкости в начале своего хода, действует " + turnsWord(durationTurns) + "." + mana;
-        }
-        if ("WEAKEN".equals(kind) || "CURSE".equals(skillType)) {
-            return "Ослабляет выбранного врага: его удар слабее на " + power
-                    + " в течение " + turnsDuring(durationTurns) + "." + mana;
-        }
-        int[] even = damageRange(strength, intellect, damage, power, 0, 1.0);
-        int[] prey = damageRange(strength, intellect, damage, power, 0, 1.25);
-        int[] tough = damageRange(strength, intellect, damage, power, 0, 0.80);
-        StringBuilder text = new StringBuilder();
-        text.append("Бьёт выбранного врага. При попадании наносит урон от ")
-                .append(even[0]).append(" до ").append(even[1]).append(".");
-        if (preyRaces == null && toughRaces == null) {
-            text.append(" Против уязвимой расы от ").append(prey[0]).append(" до ").append(prey[1])
-                    .append(", против стойкой от ").append(tough[0]).append(" до ").append(tough[1]).append(".");
-        } else {
-            String preyNames = joinRaceAgainst(preyRaces);
-            String toughNames = joinRaceAgainst(toughRaces);
-            if (!preyNames.isBlank()) {
-                text.append(" Против ").append(preyNames).append(" от ").append(prey[0]).append(" до ").append(prey[1]).append(".");
-            }
-            if (!toughNames.isBlank()) {
-                text.append(" Против ").append(toughNames).append(" от ").append(tough[0]).append(" до ").append(tough[1]).append(".");
-            }
-        }
-        text.append(mana);
-        return text.toString();
+        return skillBrief(skillType, effectKind, power, durationTurns, strength, intellect, damage, manaCost);
     }
 
     public static String skillBrief(
@@ -586,16 +578,21 @@ public final class CardRules {
     ) {
         String kind = effectKind == null || effectKind.isBlank() ? effectKind(skillType, 0) : effectKind;
         if ("HEAL".equals(kind) || "HEAL".equals(skillType)) {
-            return "Лечит союзника на " + power + " · " + manaCost + " манны";
+            return "Лечение +" + power + " · " + manaCost + " манны";
         }
         if ("DOT".equals(kind)) {
-            return "Тлен на врага −" + power + " · " + turnsWord(durationTurns) + " · " + manaCost + " манны";
+            return "Тлен −" + power + " · " + turnsWord(durationTurns) + " · без брони · " + manaCost + " манны";
         }
         if ("WEAKEN".equals(kind) || "CURSE".equals(skillType)) {
-            return "Ослабляет врага на " + power + " · " + turnsWord(durationTurns) + " · " + manaCost + " манны";
+            return "Ослабление −" + power + " · " + turnsWord(durationTurns) + " · без брони · " + manaCost + " манны";
         }
         int[] even = damageRange(strength, intellect, damage, power, 0, 1.0);
-        return "Бьёт врага · урон " + even[0] + "–" + even[1] + " · " + manaCost + " манны";
+        return "Урон " + even[0] + "–" + even[1] + " · " + manaCost + " манны";
+    }
+
+    public static String raceHintText() {
+        return "Если раса атакующей карты сильнее расы защитника, к сумме броска атаки добавляется +2. "
+                + "Одинаковые расы и пары вне круга бросают без бонуса. Обратного штрафа нет.";
     }
 
     public static String curseEffect(String kind, int power, int turnsLeft) {
